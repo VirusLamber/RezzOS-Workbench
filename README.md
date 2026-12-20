@@ -5,6 +5,14 @@
 
 # RezzOS-Workbench
 
+<p align="center">
+  <img src="images/logo.png" alt="RezzOS Workbench logo" width="220">
+</p>
+
+<p align="center">
+  <img src="images/ss.png" alt="RezzOS Workbench desktop" width="720">
+</p>
+
 A minimalist, persistent **programming workstation** forked from
 [Rezzev/RezzOS](https://github.com/Rezzev/RezzOS). Same Linux 6.6.40 kernel,
 BusyBox, musl, runit and apk base — with a `--workbench` build profile that
