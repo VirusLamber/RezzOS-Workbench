@@ -1,0 +1,175 @@
+<?xml version="1.0"?>
+
+<JWM>
+
+    <StartupCommand>setxkbmap -layout "us,ru" -option "grp:alt_shift_toggle,grp_led:scroll" 2>/dev/null || true</StartupCommand>
+
+    <WindowStyle decorations="flat">
+        <Font>Sans-11:bold</Font>
+        <Width>2</Width>
+        <Corner>0</Corner>
+        <Foreground>#e6e6e6</Foreground>
+        <Background>#2d2d2d</Background>
+        <Opacity>1.0</Opacity>
+        <Active>
+            <Foreground>#ffffff</Foreground>
+            <Background>#3a6ea5</Background>
+            <Opacity>1.0</Opacity>
+        </Active>
+    </WindowStyle>
+
+    <TaskListStyle list="all" group="true">
+        <Font>Sans-11</Font>
+        <Foreground>#e6e6e6</Foreground>
+        <Background>#2d2d2d</Background>
+        <Active>
+            <Foreground>#ffffff</Foreground>
+            <Background>#3a6ea5</Background>
+        </Active>
+    </TaskListStyle>
+
+    <TrayStyle>
+        <Font>Sans-11</Font>
+        <Foreground>#e6e6e6</Foreground>
+        <Background>#2d2d2d</Background>
+        <Outline>#444444</Outline>
+    </TrayStyle>
+
+    <ClockStyle>
+        <Font>Sans-11:bold</Font>
+        <Foreground>#e6e6e6</Foreground>
+        <Background>#2d2d2d</Background>
+    </ClockStyle>
+
+    <TrayButtonStyle>
+        <Font>Sans-11</Font>
+        <Foreground>#e6e6e6</Foreground>
+        <Background>#2d2d2d</Background>
+    </TrayButtonStyle>
+
+    <MenuStyle decorations="flat">
+        <Font>Sans-11</Font>
+        <Foreground>#e6e6e6</Foreground>
+        <Background>#2d2d2d</Background>
+        <Active>
+            <Foreground>#ffffff</Foreground>
+            <Background>#3a6ea5</Background>
+        </Active>
+        <Opacity>1.0</Opacity>
+    </MenuStyle>
+
+    <PopupStyle>
+        <Font>Sans-11</Font>
+        <Foreground>#e6e6e6</Foreground>
+        <Background>#2d2d2d</Background>
+    </PopupStyle>
+
+    <IconPath>/usr/share/jwm</IconPath>
+    <IconPath>$HOME/.icons</IconPath>
+    <IconPath>/usr/local/share/icons</IconPath>
+    <IconPath>/usr/share/pixmaps</IconPath>
+    <IconPath>/usr/local/lib/X11/icons</IconPath>
+
+    <Desktops width="1" height="1">
+        <Background type="solid">#1e1e1e</Background>
+    </Desktops>
+
+    <DoubleClickSpeed>400</DoubleClickSpeed>
+
+    <DoubleClickDelta>2</DoubleClickDelta>
+
+    <FocusModel>click</FocusModel>
+
+    <SnapMode distance="10">screen</SnapMode>
+
+    <MoveMode>opaque</MoveMode>
+
+    <ResizeMode>opaque</ResizeMode>
+
+    <Tray x="0" y="-1" height="28" autohide="off" layer="above">
+        <TrayButton popup="Shut down" icon="rezz-power.png">exec:/usr/bin/system-shutdown poweroff</TrayButton>
+        <TrayButton popup="Reboot" icon="rezz-reboot.png">exec:/usr/bin/system-shutdown reboot</TrayButton>
+        <TrayButton popup="Log in / log out" icon="rezz-login.png">exec:/usr/bin/rezzlogout</TrayButton>
+        <Spacer width="4"/>
+        <TaskList maxwidth="480"/>
+        <Spacer width="8"/>
+        <Dock/>
+        
+        <Clock format="%a %d %b  %H:%M"/>
+        <Spacer width="8"/>
+    </Tray>
+
+    <Key key="Up">up</Key>
+    <Key key="Down">down</Key>
+    <Key key="Right">right</Key>
+    <Key key="Left">left</Key>
+    <Key key="h">left</Key>
+    <Key key="j">down</Key>
+    <Key key="k">up</Key>
+    <Key key="l">right</Key>
+    <Key key="Return">select</Key>
+    <Key key="Escape">escape</Key>
+
+    <Key mask="A" key="Tab">nextstacked</Key>
+    <Key mask="A" key="F4">close</Key>
+    <Key mask="A" key="F10">maximize</Key>
+    <Key mask="A" key="F1">window</Key>
+    <Key mask="A" key="F2">window</Key>
+    <Key mask="A" key="Right">rdesktop</Key>
+    <Key mask="A" key="Left">ldesktop</Key>
+    <Key mask="A" key="Up">udesktop</Key>
+    <Key mask="A" key="Down">ddesktop</Key>
+
+    <Key mask="4" key="q">close</Key>
+    <Key mask="4" key="Return">exec:/usr/bin/rterm</Key>
+    <Key mask="4" key="e">exec:/usr/bin/rfiles</Key>
+
+    <Mouse context="root" button="4">ldesktop</Mouse>
+    <Mouse context="root" button="5">rdesktop</Mouse>
+
+    <Mouse context="title" button="1">move</Mouse>
+    <Mouse context="title" button="2">move</Mouse>
+    <Mouse context="title" button="3">window</Mouse>
+    <Mouse context="title" button="4">shade</Mouse>
+    <Mouse context="title" button="5">shade</Mouse>
+    <Mouse context="title" button="11">maximize</Mouse>
+
+    <Mouse context="icon" button="1">window</Mouse>
+    <Mouse context="icon" button="2">move</Mouse>
+    <Mouse context="icon" button="3">window</Mouse>
+    <Mouse context="icon" button="4">shade</Mouse>
+    <Mouse context="icon" button="5">shade</Mouse>
+
+    <Mouse context="border" button="1">resize</Mouse>
+    <Mouse context="border" button="2">move</Mouse>
+    <Mouse context="border" button="3">window</Mouse>
+
+    <Mouse context="close" button="-1">close</Mouse>
+    <Mouse context="close" button="2">move</Mouse>
+    <Mouse context="close" button="-3">close</Mouse>
+
+    <Mouse context="maximize" button="-1">maximize</Mouse>
+    <Mouse context="maximize" button="-2">maxv</Mouse>
+    <Mouse context="maximize" button="-3">maxh</Mouse>
+
+    <Mouse context="minimize" button="-1">minimize</Mouse>
+    <Mouse context="minimize" button="2">move</Mouse>
+    <Mouse context="minimize" button="-3">shade</Mouse>
+
+    <RootMenu onroot="3" height="0">
+        <Program label="Terminal (rterm)">/usr/bin/rterm</Program>
+        <Program label="Files (rfiles)">/usr/bin/rfiles</Program>
+        <Separator/>
+        <Program label="Workbench menu">/usr/bin/rezzrun "Workbench menu" /usr/bin/rezzmenu</Program>
+        <Program label="System dashboard">/usr/bin/rezzrun "System dashboard" /usr/bin/rezzsys</Program>
+        <Program label="System fetch">/usr/bin/rezzrun "rezzfetch" /usr/bin/rezzfetch</Program>
+        <Program label="Health check">/usr/bin/rezzrun "rezzdoctor" /usr/bin/rezzdoctor</Program>
+        <Separator/>
+        <Program label="rezzhelp - utilities">/usr/bin/rezzrun "rezzhelp" /usr/bin/rezzhelp</Program>
+        <Separator/>
+        <Program label="Log out">/usr/bin/rezzlogout</Program>
+        <Restart label="Restart window manager"/>
+        <Exit label="Exit window manager"/>
+    </RootMenu>
+
+</JWM>

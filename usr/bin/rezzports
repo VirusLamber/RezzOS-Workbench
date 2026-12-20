@@ -1,0 +1,252 @@
+#!/bin/sh
+
+BOLD=$(printf '\033[1m')
+DIM=$(printf '\033[2m')
+GREEN=$(printf '\033[1;32m')
+YELLOW=$(printf '\033[1;33m')
+CYAN=$(printf '\033[1;36m')
+NC=$(printf '\033[0m')
+
+MODE=listen
+FILTER=""
+
+usage() {
+    printf '  %srezzports%s - listening sockets with the owning process\n\n' "$BOLD" "$NC"
+    printf '  %susage%s\n' "$CYAN" "$NC"
+    printf '    rezzports [options] [filter]\n\n'
+    printf '  %soptions%s\n' "$CYAN" "$NC"
+    printf '    -a, --all      every socket, including established connections\n'
+    printf '    -l, --listen   listening sockets only (the default)\n'
+    printf '    -h, --help     this text\n\n'
+    printf '  %sfilter%s\n' "$CYAN" "$NC"
+    printf '    a port number, or a case insensitive substring of a process name\n\n'
+    printf '  %sexamples%s\n' "$CYAN" "$NC"
+    printf '    rezzports\n'
+    printf '    rezzports 22\n'
+    printf '    rezzports sshd\n'
+    printf '    rezzports -a\n'
+}
+
+die_usage() {
+    printf 'rezzports: %s\n' "$1" >&2
+    usage >&2
+    exit 2
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --all)
+            MODE=all
+            shift
+            ;;
+        --listen)
+            MODE=listen
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        --)
+            shift
+            break
+            ;;
+        --?*)
+            die_usage "unknown option $1"
+            ;;
+        -?*)
+            opt=$1
+            rest=${1#-}
+            shift
+            while [ -n "$rest" ]; do
+                case "$rest" in
+                    a*) MODE=all; rest=${rest#a} ;;
+                    l*) MODE=listen; rest=${rest#l} ;;
+                    h*) usage; exit 0 ;;
+                    *) die_usage "unknown option $opt" ;;
+                esac
+            done
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
+
+if [ $# -ge 1 ]; then
+    FILTER=$1
+    shift
+fi
+[ $# -eq 0 ] || die_usage "unexpected argument: $1"
+
+TMP=$(mktemp 2>/dev/null) || TMP=/tmp/rezzports.$$
+trap 'rm -f "$TMP"' EXIT INT TERM
+
+ls -l /proc/[0-9]*/fd/ 2>/dev/null | awk '
+    /^\/proc\/[0-9]+\/fd\/:$/ {
+        pid = $0
+        sub(/^\/proc\//, "", pid)
+        sub(/\/fd\/:$/, "", pid)
+        next
+    }
+    /socket:\[/ {
+        s = $0
+        sub(/^.*socket:\[/, "", s)
+        sub(/\].*$/, "", s)
+        if (s != "" && pid != "") print s, pid
+    }
+' > "$TMP"
+
+AWK_PROG='
+function hex2dec(h,   i, c, v, n) {
+    n = 0
+    h = tolower(h)
+    for (i = 1; i <= length(h); i++) {
+        c = substr(h, i, 1)
+        v = index("0123456789abcdef", c) - 1
+        if (v < 0) return 0
+        n = n * 16 + v
+    }
+    return n
+}
+
+function ipv4(h) {
+    return hex2dec(substr(h, 7, 2)) "." hex2dec(substr(h, 5, 2)) "." \
+           hex2dec(substr(h, 3, 2)) "." hex2dec(substr(h, 1, 2))
+}
+
+function ipv6(h,   i, w, hi, lo, out, allzero) {
+    if (length(h) != 32) return h
+    out = ""
+    allzero = 1
+    for (i = 0; i < 4; i++) {
+        w = substr(h, i * 8 + 1, 8)
+        hi = hex2dec(substr(w, 5, 2)) + hex2dec(substr(w, 7, 2)) * 256
+        lo = hex2dec(substr(w, 1, 2)) + hex2dec(substr(w, 3, 2)) * 256
+        if (hi != 0 || lo != 0) allzero = 0
+        if (out == "") out = sprintf("%x:%x", hi, lo)
+        else           out = out ":" sprintf("%x:%x", hi, lo)
+    }
+    if (allzero) return "::"
+    if (out == "0:0:0:0:0:0:0:1") return "::1"
+    return out
+}
+
+function stname(proto, st) {
+    if (proto ~ /^udp/) {
+        if (st == "07") return "UNCONN"
+        if (st == "01") return "ESTABLISHED"
+    }
+    if (st == "01") return "ESTABLISHED"
+    if (st == "02") return "SYN_SENT"
+    if (st == "03") return "SYN_RECV"
+    if (st == "04") return "FIN_WAIT1"
+    if (st == "05") return "FIN_WAIT2"
+    if (st == "06") return "TIME_WAIT"
+    if (st == "07") return "CLOSE"
+    if (st == "08") return "CLOSE_WAIT"
+    if (st == "09") return "LAST_ACK"
+    if (st == "0A") return "LISTEN"
+    if (st == "0B") return "CLOSING"
+    if (st == "0C") return "NEW_SYN_RECV"
+    return "UNKNOWN"
+}
+
+function comm_of(pid,   f, c) {
+    if (pid == "") return "-"
+    if (pid in commcache) return commcache[pid]
+    f = "/proc/" pid "/comm"
+    c = ""
+    if ((getline c < f) > 0) {
+        sub(/\n$/, "", c)
+    } else {
+        c = "?"
+    }
+    close(f)
+    commcache[pid] = c
+    return c
+}
+
+function addr_text(h,   t) {
+    if (length(h) == 8) return ipv4(h)
+    t = ipv6(h)
+    return "[" t "]"
+}
+
+BEGIN {
+    while ((getline line < mapfile) > 0) {
+        split(line, f, " ")
+        if (f[1] != "" && f[2] != "") owner[f[1]] = f[2]
+    }
+    close(mapfile)
+
+    isnum = (filter ~ /^[0-9]+$/)
+    hits = 0
+
+    if (mode == "all")
+        printf "%s%-5s %-22s %-22s %-11s %-6s %s%s\n", "\033[1m", \
+            "PROTO", "LOCAL", "REMOTE", "STATE", "PID", "PROCESS", "\033[0m"
+    else
+        printf "%s%-5s %-22s %-11s %-6s %s%s\n", "\033[1m", \
+            "PROTO", "LOCAL", "STATE", "PID", "PROCESS", "\033[0m"
+}
+
+FILENAME ~ /\/proc\/net\// {
+    proto = FILENAME
+    sub(/^.*\//, "", proto)
+
+    if ($4 !~ /^[0-9A-Fa-f][0-9A-Fa-f]$/) next
+    st = toupper($4)
+
+    if (mode == "listen") {
+        if (proto ~ /^tcp/ && st != "0A") next
+        if (proto ~ /^udp/ && st != "07" && st != "0A") next
+    }
+
+    split($2, la, ":")
+    split($3, ra, ":")
+    if (la[2] == "" || ra[2] == "") next
+
+    lnum = hex2dec(la[2])
+    rnum = hex2dec(ra[2])
+    lstr = addr_text(la[1]) ":" lnum
+    rstr = addr_text(ra[1]) ":" rnum
+
+    inode = $10
+    pid = ""
+    if (inode in owner) pid = owner[inode]
+    comm = comm_of(pid)
+
+    if (filter != "") {
+        if (isnum) {
+            if (lnum != filter + 0 && rnum != filter + 0) next
+        } else {
+            if (pid == "" || index(tolower(comm), tolower(filter)) == 0) next
+        }
+    }
+
+    sname = stname(proto, st)
+    spad = sprintf("%-11s", sname)
+    if (sname == "LISTEN") spad = "\033[1;32m" spad "\033[0m"
+    else if (sname == "ESTABLISHED") spad = "\033[1;36m" spad "\033[0m"
+
+    ppad = (pid == "") ? "-" : pid
+    if (pid == "") comm = "-"
+
+    if (mode == "all")
+        printf "%-5s %-22s %-22s %s %-6s %s\n", proto, lstr, rstr, spad, ppad, comm
+    else
+        printf "%-5s %-22s %s %-6s %s\n", proto, lstr, spad, ppad, comm
+
+    hits++
+}
+
+END {
+    if (hits == 0) printf "no matching sockets\n"
+}
+'
+
+awk -v mode="$MODE" -v filter="$FILTER" -v mapfile="$TMP" "$AWK_PROG" \
+    /proc/net/tcp /proc/net/tcp6 /proc/net/udp /proc/net/udp6 2>/dev/null
+
+exit 0

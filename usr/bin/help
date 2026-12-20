@@ -1,0 +1,14 @@
+#!/bin/sh
+
+if [ -x /usr/bin/rezzhelp ]; then
+    exec /usr/bin/rezzhelp "$@"
+fi
+
+printf 'RezzOS help\n\n'
+printf 'rezzhelp is not installed in this image, so there is no command index.\n'
+printf 'Useful starting points:\n'
+printf '  rezzfetch      system information\n'
+printf '  rezzdoctor     system health check\n'
+printf '  rsv list       services\n'
+printf '  apk --help     packages\n'
+exit 0

@@ -1,0 +1,59 @@
+#!/bin/sh
+
+set -u
+SESSION=${REZZMUX_SESSION:-rezzdev}
+
+usage() {
+    cat <<'EOF'
+rezzmux - tmux session helper
+
+usage:
+  rezzmux dev [directory]     create/attach a development layout
+  rezzmux attach              attach to the development layout
+  rezzmux list                list tmux sessions
+  rezzmux kill [session]      kill a session (default: the development one)
+  rezzmux reset               remove the development layout
+EOF
+}
+
+need_tmux() { command -v tmux >/dev/null 2>&1 || { echo 'rezzmux: tmux is not installed (apk add tmux)' >&2; exit 1; }; }
+
+dev() {
+    dir=${1:-.}
+    dir=$(cd "$dir" 2>/dev/null && pwd) || { echo "rezzmux: directory not found: $1" >&2; exit 2; }
+    if tmux has-session -t "$SESSION" 2>/dev/null; then
+        exec tmux attach -t "$SESSION"
+    fi
+    tmux new-session -d -s "$SESSION" -c "$dir" -n dev
+    tmux split-window -h -t "$SESSION":1 -c "$dir"
+    tmux split-window -v -t "$SESSION":1.1 -c "$dir"
+    tmux split-window -v -t "$SESSION":1.2 -c "$dir"
+    tmux select-layout -t "$SESSION":1 tiled >/dev/null 2>&1 || true
+    tmux send-keys -t "$SESSION":1.2 'rezzsys -w 2' C-m
+    tmux send-keys -t "$SESSION":1.3 'rezzlog follow' C-m
+    tmux select-pane -t "$SESSION":1.1
+    exec tmux attach -t "$SESSION"
+}
+
+case "${1:-attach}" in
+    dev) need_tmux; dev "${2:-.}" ;;
+    attach) need_tmux; exec tmux attach -t "$SESSION" ;;
+    list)
+        if ! command -v tmux >/dev/null 2>&1; then echo 'tmux is not installed (apk add tmux)'; exit 0; fi
+        tmux list-sessions 2>/dev/null || echo 'no tmux sessions'
+        ;;
+    kill)
+        need_tmux
+        target=${2:-$SESSION}
+        if tmux has-session -t "$target" 2>/dev/null; then
+            tmux kill-session -t "$target"
+            echo "killed $target"
+        else
+            echo "rezzmux: no such session: $target" >&2
+            exit 1
+        fi
+        ;;
+    reset) need_tmux; tmux kill-session -t "$SESSION" 2>/dev/null || true; echo "removed $SESSION" ;;
+    help|-h|--help) usage ;;
+    *) echo "rezzmux: unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

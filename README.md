@@ -1,0 +1,381 @@
+<!--
+  README.md — RezzOS-Workbench
+  Fork of Rezzev/RezzOS with a console-first developer workstation profile
+-->
+
+# RezzOS-Workbench
+
+A minimalist, persistent **programming workstation** forked from
+[Rezzev/RezzOS](https://github.com/Rezzev/RezzOS). Same Linux 6.6.40 kernel,
+BusyBox, musl, runit and apk base — with a `--workbench` build profile that
+strips the desktop, keeps the image small (~127 MB compressed) and boots a real
+ext4 root from `disk.qcow2` so installed packages and your files survive
+reboots.
+
+## What the workbench profile gives you
+
+- **Console-first OS** — no Xorg/GTK/mesa/browser stack. The VGA console is
+  available locally or in the browser through VNC/noVNC.
+- **Base toolchain in the image** — `gcc`, `musl-dev`, `make`, `cmake`, `git`,
+  `gdb`, `strace`, `helix`, `openssh`, `apk` and Python 3.12.
+- **Persistent root on `disk.qcow2`** — a 5 GB ext4 filesystem booted as
+  `root=/dev/vda rw rootfstype=ext4 rootwait init=/init`, with no initrd. Every
+  change in `/etc`, `/root`, `/home`, `/usr` and every `apk add` is kept across
+  reboots.
+- **Extra languages on the disk** — this workbench's `disk.qcow2` already has
+  `g++`, Node.js + npm, Rust + Cargo, Go and `pip` installed. A fresh
+  `./build.sh --workbench` builds the disk with just the base toolchain; install
+  extra tools on the running guest with `apk add` and they persist.
+- **SSH** — host `127.0.0.1:2222` is forwarded to guest `sshd` (OpenSSH).
+- **9p host share** — the directory you start the launcher from is mounted at
+  `/mnt/host` in the guest (read/write).
+- **Coloured console shell** — `/etc/rezzos-shell.sh` provides a 16-colour
+  palette (no background fill), coloured `ls`/`grep`/`diff`, a two-line prompt
+  and a colour `rezzbench` login banner on the VGA console and over SSH.
+
+### Installed toolchain (this image)
+
+| Tool | Version | Where |
+|------|---------|-------|
+| GCC / g++ | 13.2.1 | gcc in base image, g++ installed on disk |
+| make / cmake | 4.4.1 / 3.29.3 | base image |
+| git / gdb / strace | 2.45.4 / 14.2 / 6.9 | base image |
+| helix / Python / pip | 24.3 / 3.12.13 / 24.0 | base image + disk (pip) |
+| Node.js / npm | 20.15.1 / 10.9.1 | installed on disk |
+| Rust / Cargo | 1.78.0 / 1.78.0 | installed on disk |
+| Go | 1.22.10 | installed on disk |
+| OpenSSH | 9.7p1 | base image |
+
+From a fresh build, install the optional toolchains onto the persistent disk:
+
+```sh
+apk update
+apk add --no-cache g++ nodejs npm rust cargo go py3-pip
+```
+
+The workbench builders are cached under `dl_cache/`; rebuilding after a clean
+checkout re-downloads only missing pieces.
+
+## Building
+
+Build as root (or via `doas`/`sudo`) on Alpine Linux or an Alpine WSL distro.
+The required build dependencies are:
+
+```sh
+apk add build-base linux-headers flex bison elfutils-dev openssl-dev perl bc \
+        cpio gzip wget tar e2fsprogs qemu-img fakeroot
+```
+
+`qemu-system-x86_64` is needed to run the result, and `websockify` + `novnc`
+are optional for the browser console.
+
+> **Keep the repository on a Linux filesystem.** In WSL, clone/copy it inside
+> the distro (for example `/root/RezzOS-Workbench`) rather than under `/mnt/c`.
+> NTFS/9p drops symlinks and setuid bits, which breaks the image and QEMU disk
+> locking.
+
+Then from the repository root:
+
+```sh
+./build.sh --workbench
+```
+
+The build produces:
+
+- `bzImage` — Linux 6.6.40 kernel.
+- `rootfs.cpio.gz` — self-contained live RAM image (~127 MB) with the base
+  console toolchain. Useful for inspection or live boot.
+- `disk.qcow2` — persistent 5 GB ext4 root built from the assembled rootfs.
+  **A clean `./build.sh --workbench` recreates it from scratch**, so stop the VM
+  and back up `disk.qcow2` first if you want to keep packages installed inside
+  the guest.
+
+Boot command line used by the launcher (installed mode):
+
+```text
+root=/dev/vda rw rootfstype=ext4 rootwait init=/init quiet loglevel=0 console=tty0 console=ttyS0,115200
+```
+
+The plain upstream profile can still be built with `./build.sh`.
+
+## Running
+
+```sh
+./start-workbench.sh --daemon      # start in background
+./start-workbench.sh --stop        # power it off
+./start-workbench.sh --disk-info   # inspect the persistent disk
+./start-workbench.sh --backup      # compressed snapshot before changes
+./start-workbench.sh --list-snapshots
+```
+
+The launcher uses KVM when `/dev/kvm` is available and multi-threaded TCG
+otherwise (including inside WSL). It boots from `disk.qcow2`, shares the current
+directory at `/mnt/host`, forwards SSH, and prints the connection details:
+
+```text
+share : /path/to/repo -> /mnt/host
+ssh   : ssh -p 2222 root@localhost   (password: rezzos)
+vnc   : 127.0.0.1:5901
+screen: http://localhost:6080/vnc.html?autoconnect=true&resize=scale
+logs  : /tmp/rezzos-workbench/serial.log, /tmp/rezzos-workbench/qemu.log
+```
+
+Open the **screen** URL to see the guest display: the boot splash with the
+RezzOS Workbench logo, then the desktop. From a terminal on the host:
+
+```sh
+ssh -p 2222 root@localhost       # password: rezzos
+```
+
+Drop `--daemon` to run in the foreground instead; on a machine with
+`DISPLAY`/`WAYLAND_DISPLAY` a normal QEMU window opens, and `--vnc` forces the
+noVNC console. Environment variables: `MEM` (default `2G`), `CPUS` (`4`),
+`SSH_PORT` (`2222`), `SHARE_DIR` (current directory), `VNC_DISPLAY` (`1` ->
+port 5901), `NOVNC_PORT` (`6080`), `REZZ_RUN_DIR` (`/tmp/rezzos-workbench`).
+
+> Passwords `root`/`rezzos` and `user`/`rezzos` are development defaults, and
+> ports are bound to localhost only. Change the passwords (`passwd root`) for
+> any untrusted environment.
+
+Snapshots are written to `.rezz-snapshots/` and require the VM to be stopped.
+Restoring is intentionally guarded:
+
+```sh
+REZZ_CONFIRM=YES ./start-workbench.sh --restore backup-YYYYMMDD-HHMMSS
+```
+
+### WSL notes
+
+The tested setup runs an Alpine WSL distro (`RezzBench`) with:
+
+```sh
+apk add qemu-system-x86_64 qemu-img e2fsprogs fakeroot websockify novnc \
+        openssh-client sshpass
+```
+
+Build inside the WSL filesystem, e.g. copy to `/root/wb`:
+
+```sh
+cd /root/wb
+./build.sh --workbench
+./start-workbench.sh --daemon
+```
+
+WSL forwards `localhost:6080` (noVNC) and `localhost:2222` (SSH) from Windows
+to the distro, so the browser tab and SSH work directly from Windows. The
+`SHARE_DIR` seen as `/mnt/host` defaults to the guest's current directory in
+WSL (for example `/root/wb/hostshare`); set `SHARE_DIR=...` to share another
+path. Files visible in `/mnt/host` come from that WSL path, not from the
+Windows `C:` path.
+
+## Inside the guest
+
+- `rezzbench` — coloured banner shown at login (or run `rezzbench` to see it
+  again). It lists only tools that are actually installed, the `/mnt/host`
+  share status and free space on `/`.
+- `rezzhelp` — the single reference for every built-in utility: `rezzhelp`
+  lists them by category, `rezzhelp <name>` prints one page, `rezzhelp -s
+  <word>` searches. It is built into the script, so it works offline and on the
+  VGA console; `help` is an alias for it.
+- `rezzgrep <pattern> [path]` — recursive grep that skips `.git`,
+  `node_modules`, `target`, `dist`, `build`, `__pycache__`, `vendor`, dot files
+  and binaries, which busybox `grep -r` cannot do.
+- `rezztodo [path]` — TODO/FIXME/HACK/XXX/BUG/NOTE report grouped per file,
+  coloured per type, with a count.
+- `rezzserve [port] [dir]` — throwaway static HTTP server on busybox `httpd`,
+  picks a free port and prints the ssh tunnel that makes it reachable from the
+  host.
+- `rezzports [filter]` — listening sockets with the owning process, read from
+  `/proc/net` (the image has no `ss` or `lsof`).
+- `rezzwatch [dir] -- <cmd>` — re-run a command when files change (polling, no
+  inotify), printing the time and exit code of every run. Shortcuts:
+  `rezzwatch test|build|run [dir]` via `rezzproject`, `rezzwatch make [args]`.
+- `rezzdesk [clock|tasks|procs|tz]` — terminal side of the workbench desktop
+  (JWM, solid background, task list + clock only, no file explorer).
+  `rezzdesk` prints what the desktop shows; `rezzdesk tasks` lists the open
+  windows (needs `apk add python3`) and processes; `rezzdesk tz ZONE` sets
+  the clock timezone.
+- `rezzsys [-w [SECONDS]] [--no-color]` — compact system dashboard read
+  straight from `/proc`, `df`, `ip` and `ps`: uptime, load, CPU, memory,
+  swap, root disk, `/mnt/host`, network, enabled services and the top five
+  processes. `rezzsys -w` refreshes in place (default every 2 s).
+- `rezzproject new TYPE DIR` — create C, C++, Rust, Go, Node.js or Python
+  starter projects; `detect`, `build`, `test` and `run` use the project files.
+- `rezzbackup init|create|list|restore|manifest|export-toolchain` — prepare the
+  `.rezz/{backups,exports,projects,logs}` workspace, save `/etc`, `/root`,
+  `/home` and the package manifest under `.rezz/backups`, and export a
+  reproducible toolchain bundle (`world.packages`, `versions.txt`,
+  `manifest.txt`, `reproduce.sh`) to `.rezz/exports/<name>.tar.gz`.
+- `rezzsplash` / `rezzfb` — graphical boot splash: draws `images/logo.png`
+  with a progress bar and boot stage lines on `/dev/fb0` (VGA/noVNC console),
+  falling back to 16-colour ANSI text if no framebuffer is available; started
+  from `/init` on workbench images before the desktop.
+- `rezzprofile` / `rezztool` — install repeatable package profiles (`cpp`,
+  `web`, `rust`, `go`, `python`, `full-dev`; aliases `c-cpp`, `web-node`, `py`,
+  `full`), save the current APK world, and use `load` as an alias for `install`.
+- `rezzpkg` — package index and APK helper: `status`, `update`, `search`,
+  `info`, `add`, `del`, `upgrade`, `installed`, `world`, `clean`.
+- `rezznet` — inspect interfaces, DNS and routes, ping the gateway, check
+  HTTP(S) reachability and show or start SSH access (`rezznet ssh`).
+- `rezzlog` — view boot, kernel and runit service logs without journald.
+- `rezzmux dev` — open a tmux layout with a shell, live `rezzsys`, log follower
+  and a free pane; `rezzmux kill [session]` closes it.
+- `rezzmenu` — keyboard menu for the most common workbench commands.
+- `rezzdoctor` — health check with `--fix` (safe repairs), `--json` and
+  `--verbose`.
+- `/mnt/host` — read/write 9p share of the launcher's working directory.
+- `rezzfetch` (alias `fetch`) — RezzOS system info fetch with a logo panel.
+- `apk add ...` — packages install directly onto the persistent ext4 disk and
+  remain after `reboot` / `--stop` + start.
+
+### Boot and desktop (workbench)
+
+The workbench boots through a graphical splash (`rezzsplash` + `rezzfb`): the
+RezzOS Workbench logo from `images/logo.png` (`/usr/share/rezzos/logo.png`) is
+drawn on the 32bpp `/dev/fb0` framebuffer with a progress bar and boot stage
+lines, then Xorg takes over VT 7 and the desktop appears. There is no separate
+login prompt on the workbench console before the desktop; SSH and the serial /
+extra text consoles keep working as before. On images without a framebuffer,
+`rezzsplash` falls back to the 16-colour ANSI text logo on `/dev/tty1`.
+
+The bare JWM desktop (solid `#1e1e1e` background and a bottom panel) starts
+automatically on boot. The panel carries three power buttons on the left -
+**shutdown**, **reboot** and **login** - followed by the task list and the
+clock. The login button (`rezzlogout`) closes the session and shows the
+graphical `rezzlogin` password screen on the same X display; entering the root
+password starts a fresh JWM desktop again. The right-click menu opens `rterm`,
+the workbench menu, the system dashboard, `rezzfetch`, `rezzdoctor` and
+`rezzhelp` (all wrapped by `rezzrun`, so their `rterm` windows stay open until
+Enter is pressed), plus log out, restart and exit. There is no file explorer,
+no wallpaper and no launcher. It appears in the browser console (noVNC) and on
+a local QEMU window; SSH and the text console keep working as before.
+
+```sh
+rsv status gui          # is the desktop running
+rsv restart gui         # restart it after editing /etc/system.jwmrc
+rezzdesk                # clock, session state and open windows
+rezzdesk tasks          # task manager: windows + processes
+rezzdesk tz Asia/Almaty # move the clock (needs: apk add tzdata)
+rezzlogout              # close the session and show the login screen
+/usr/bin/rterm          # the workbench terminal (built from src/rterm.c)
+```
+
+The desktop is started on boot by the `gui` runit service (as root on the
+workbench, because the uid 1000 account has no home directory). Xorg uses the
+built-in `modesetting` driver on the kernel's `bochs-drm` KMS framebuffer
+(`/dev/dri/card0`, `/dev/fb0`): the launcher boots QEMU's `-vga std` without
+`nomodeset`, and `/etc/X11/xorg.conf.d/20-modesetting.conf` selects the driver.
+The same framebuffer is what lets `/init` draw the graphical boot logo before
+X starts.
+
+Mouse and keyboard in noVNC need two more pieces, both in the workbench image:
+
+- `udev` (the `udev` package) is started by its own runit service
+  (`/etc/sv/udev/run`, enabled as `/etc/runit/runsvdir/default/udev`). Xorg
+  finds input devices through udev; without `udevd` it logs "relies on udev to
+  provide the list of input devices" and registers nothing, so the pointer
+  stays frozen.
+- `xf86-input-libinput` (with `libinput-libs`) is the driver Xorg uses for
+  those devices. noVNC/ QEMU feed the pointer through `QEMU USB Tablet`
+  (`/dev/input/event2`), which shows up in `/var/log/Xorg.0.log` as
+  `XINPUT: Adding extended input device "QEMU QEMU USB Tablet" (type: MOUSE)`.
+
+On an older image without them: `apk add udev xf86-input-libinput`, start the
+service with `rsv up udev` (or `ln -s /etc/sv/udev /etc/runit/runsvdir/default/udev`),
+then `rsv restart gui`.
+
+### Persistence
+
+Verified on this workbench: files created in `/root`, compiled binaries and
+packages installed with `apk add` (`g++`, Node.js/npm, Rust/Cargo, Go, pip)
+remain present, runnable and importable after a guest reboot and a full VM
+restart. The 5 GB qcow2 image grows sparsely as data is written; `df -h /`
+shows the ext4 filesystem inside.
+
+Back up the machine by stopping the VM and copying `disk.qcow2`:
+
+```sh
+./start-workbench.sh --stop
+cp disk.qcow2 disk.qcow2.backup
+```
+
+### Custom logo in `rezzfetch`
+
+RezzOS's system fetch is `rezzfetch` (not fastfetch), and it already supports
+your own logo:
+
+- Default logo: `/usr/share/rezzfetch/logo`
+- Per-user override: `~/.config/rezzfetch/logo` (loaded automatically)
+- Explicit file: `rezzfetch --logo /path/to/logo`
+
+Create a logo as a plain text / ANSI-colour file, then run `rezzfetch` (or its alias `fetch`):
+
+```sh
+mkdir -p ~/.config/rezzfetch
+cat > ~/.config/rezzfetch/logo <<'EOF'
+   ____            ____  ____
+  |  _ \ ___  ____|___ \/ ___|
+  | |_) / _ \|_  / __) \___ \
+  |  _ <  __// / / __/ ___) |
+  |_| \_\___/___|_____|____/
+EOF
+rezzfetch
+```
+
+Other flags: `--width n`, `--max-len n`, `--no-color`, `--show a,b`,
+`--hide a,b`, `--keys`, `-h`. The shipped default logo uses 24-bit ANSI colours
+(`38;2;r;g;b`), which looks best in an SSH/xterm-compatible terminal; the VGA
+console used by noVNC handles 16-colour SGR (`\033[31m`, `\033[1;36m`, ...) and
+plain ASCII better, so use 16-colour codes or plain ASCII for the console logo.
+
+`fastfetch` is deliberately **not** installed in the image. If you install it
+later (`apk add fastfetch`), the system-wide `/etc/fastfetch/config.jsonc` makes
+it show the RezzOS emblem with the small Tux in the upper-left corner (the same
+layout as `rezzfetch`) instead of the default Linux Tux. The config is sized for
+the 80x25 VGA console so nothing wraps; a personal
+`~/.config/fastfetch/config.jsonc` still overrides it.
+
+## Documentation
+
+- [PROGRAMS](/docs/COMMANDS.md) — unique programs and commands
+- [BUILD](/docs/BUILD_GUIDE.md) — build guide from source
+- [CONTRIBUTING](/docs/CONTRIBUTING.md) — information for contributors
+- [HOW INSTALL](/docs/HOW_INSTALL.md) — installation guide
+- [NUANCES](/docs/NUANCES.md) — usage notes and subtle details
+
+The upstream full image (GUI, desktop services, installer) is still available
+through the plain `./build.sh` profile. The `--workbench` build also carries a
+minimal desktop — JWM with a solid background, a bottom panel with a task
+list and a clock, no file explorer and no wallpaper — started on boot by the
+`gui` runit service (modesetting driver on `bochs-drm`, see
+`etc/X11/xorg.conf.d/20-modesetting.conf`).
+
+## Links
+
+- Upstream project: [Rezzev/RezzOS](https://github.com/Rezzev/RezzOS)
+- Upstream website: [open](https://rezzev.github.io/RezzOS-web/)
+
+## Contributors
+
+Thanks to everyone who contributes to the development of this project.
+
+- [@Rezzev](https://github.com/Rezzev) — project creator, architecture, build system, Lua integration, support, and general development
+- [@Kenyka kenykovich](https://github.com/keeniGithub) — GUI, JWM integration, desktop environment work, SSH, multi-user support, service management, interface improvements
+- [@neko_qt](https://github.com/neko-qt) — rezz utils, build improvements, kernel configuration, init fixes
+- [@drawiks](https://github.com/drawiks) — Wi-Fi stack, rezzwifi, iwd, rezzusb, rezztz, installation fixes, kernel configuration, and other improvements
+- [@tanukis0408](https://github.com/tanukis0408) — package updates, fixes, and other contributions
+- [@wqreloxz](https://github.com/wqreloxz) — service scripts, package manager, init improvements
+- [@TOPDATOP](https://github.com/topdatop01) — wireless support, iwd, dhcpcd
+- [@thebiggestlarp](https://github.com/thebiggestlarp) — developer of rezzfetch
+- [@superuserdo-sudo](https://github.com/superuserdo-sudo) — init security layer development
+
+### Contact
+
+- Telegram: @Loexez
+- Telegram channel: @Losk149
+
+## License
+
+This project is distributed under the GNU General Public License v3.0, the same
+license as the upstream [Rezzev/RezzOS](https://github.com/Rezzev/RezzOS) project
+it is forked from.

@@ -1,0 +1,38 @@
+
+export TERM="${TERM:-xterm-256color}"
+export PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin
+export LD_LIBRARY_PATH=/lib:/usr/lib
+export INPUTRC=/etc/inputrc
+export EDITOR=hx
+export VISUAL=hx
+export PAGER=less
+export TERMINAL=/usr/bin/rterm
+
+if [ -t 0 ]; then
+    stty werase ^H 2>/dev/null || true
+fi
+
+export HISTFILE="${HOME:-/root}/.bash_history"
+export HISTSIZE=10000
+export HISTFILESIZE=20000
+export HISTCONTROL=ignoreboth:erasedups
+
+[ -r /etc/rezzos-shell.sh ] && . /etc/rezzos-shell.sh
+
+alias c='clear'
+alias status='rsv list'
+alias fetch='rezzfetch'
+alias config='rezzconfig'
+alias rezzcontrol='rezzconfig'
+alias help='rezzhelp'
+alias projects='rezzproject'
+alias netcheck='rezznet all'
+alias netdiag='rezznet'
+alias backup='rezzbackup'
+alias profiles='rezzprofile'
+alias pkgs='rezzpkg'
+alias logs='rezzlog'
+
+if [ -f /etc/workbench ] && [ -x /usr/bin/rezzbench ]; then
+    rezzbench
+fi

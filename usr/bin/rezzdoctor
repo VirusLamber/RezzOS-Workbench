@@ -1,0 +1,573 @@
+#!/bin/sh
+
+BOLD=$(printf '\033[1m')
+GREEN=$(printf '\033[1;32m')
+YELLOW=$(printf '\033[1;33m')
+RED=$(printf '\033[1;31m')
+CYAN=$(printf '\033[1;36m')
+NC=$(printf '\033[0m')
+
+PASS=0
+WARN=0
+FAIL=0
+
+JSON=0
+FIX=0
+VERBOSE=0
+CURRENT_SECTION=""
+
+TAB=$(printf '\t')
+RESULTS="${TMPDIR:-/tmp}/rezzdoctor.$$.results"
+FIXLOG="${TMPDIR:-/tmp}/rezzdoctor.$$.fixes"
+: > "$RESULTS"
+: > "$FIXLOG"
+cleanup() { rm -f "$RESULTS" "$FIXLOG"; }
+trap cleanup EXIT HUP INT TERM
+
+WORKBENCH=0
+[ -f /etc/workbench ] && WORKBENCH=1
+
+usage() {
+    cat <<'EOF'
+rezzdoctor - RezzOS system health and persistence check
+
+usage:
+  rezzdoctor [--fix] [--json] [--verbose]
+
+options:
+  --fix       apply safe repairs (mount host share, start services, apk update,
+              create a missing user home) before reporting
+  --json      print machine readable JSON instead of the coloured report
+  --verbose   include extra environment details and passing-check notes
+  -h, --help  this text
+
+exit status:
+  0 when no check failed, 1 when at least one check failed
+EOF
+}
+
+for arg in "$@"; do
+    case "$arg" in
+        --fix) FIX=1 ;;
+        --json) JSON=1 ;;
+        --verbose|-v) VERBOSE=1 ;;
+        -h|--help) usage; exit 0 ;;
+        *)
+            printf 'rezzdoctor: unknown option %s\n' "$arg" >&2
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+json_esc() {
+    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n\t' '  '
+}
+
+record() {
+    printf '%s\t%s\t%s\t%s\n' "$CURRENT_SECTION" "$1" "$2" "${3:-}" >> "$RESULTS"
+}
+
+fix() {
+    printf '%s\t%s\n' "$CURRENT_SECTION" "$1" >> "$FIXLOG"
+    [ "$JSON" -eq 0 ] && printf "  ${CYAN}fix${NC}   %s\n" "$1"
+    return 0
+}
+
+ok() {
+    PASS=$((PASS + 1))
+    record ok "$1" "${2:-}"
+    if [ "$JSON" -eq 0 ]; then
+        printf "  ${GREEN}ok${NC}    %s\n" "$1"
+        if [ "$VERBOSE" -eq 1 ] && [ -n "${2:-}" ]; then
+            printf "        %s\n" "$2"
+        fi
+    fi
+    return 0
+}
+warn() {
+    WARN=$((WARN + 1))
+    record warn "$1" "${2:-}"
+    if [ "$JSON" -eq 0 ]; then
+        printf "  ${YELLOW}warn${NC}  %s\n" "$1"
+        [ -n "${2:-}" ] && printf "        %s\n" "$2"
+    fi
+    return 0
+}
+bad() {
+    FAIL=$((FAIL + 1))
+    record fail "$1" "${2:-}"
+    if [ "$JSON" -eq 0 ]; then
+        printf "  ${RED}fail${NC}  %s\n" "$1"
+        [ -n "${2:-}" ] && printf "        %s\n" "$2"
+    fi
+    return 0
+}
+section() {
+    CURRENT_SECTION=$1
+    [ "$JSON" -eq 0 ] && printf "\n${BOLD}${CYAN}%s${NC}\n" "$1"
+    return 0
+}
+
+disk_mounted() {
+    grep -q ' /mnt/disk ' /proc/mounts 2>/dev/null
+}
+
+have() {
+    command -v "$1" >/dev/null 2>&1
+}
+
+
+section "Persistent storage"
+
+if [ "$WORKBENCH" -eq 1 ]; then
+    ROOT_DEV=$(awk '$2 == "/" { print $1; exit }' /proc/mounts)
+    ROOT_FS=$(awk '$2 == "/" { print $3; exit }' /proc/mounts)
+    ROOT_OPTS=$(awk '$2 == "/" { print $4; exit }' /proc/mounts)
+
+    case "$ROOT_DEV" in
+        ''|tmpfs|ramfs|rootfs|none)
+            bad "the root filesystem is on $ROOT_DEV, not on a disk" \
+                "Everything written here is RAM and is gone at the next boot. Start the guest from disk.qcow2, not from the RAM image."
+            ;;
+        *)
+            case "$ROOT_FS" in
+                ext2|ext3|ext4)
+                    case ",$ROOT_OPTS," in
+                        *,rw,*)
+                            ok "root filesystem is $ROOT_FS on $ROOT_DEV, mounted read write"
+                            ;;
+                        *)
+                            bad "root filesystem is mounted read only" \
+                                "Nothing will persist. Check the kernel log for filesystem errors."
+                            ;;
+                    esac
+                    ;;
+                *)
+                    warn "root filesystem on $ROOT_DEV is $ROOT_FS" \
+                         "The workbench image expects an ext4 root on a disk."
+                    ;;
+            esac
+            ;;
+    esac
+
+    if touch /.doctor 2>/dev/null; then
+        rm -f /.doctor
+        ok "the root filesystem is writable"
+    else
+        bad "cannot write to /" "The disk is full, or it is mounted read only."
+    fi
+
+    FREE=$(df -m / 2>/dev/null | awk 'END { print $(NF-2) }')
+    case "$FREE" in
+        ''|*[!0-9]*) ;;
+        *)
+            if [ "$FREE" -lt 64 ]; then
+                bad "only ${FREE}M free on /" \
+                    "apk add and a swap file will fail."
+            elif [ "$FREE" -lt 256 ]; then
+                warn "only ${FREE}M free on /" \
+                     "Enough to work in, not enough for a large package set."
+            else
+                ok "${FREE}M free on /"
+            fi
+            ;;
+    esac
+else
+    if disk_mounted; then
+        DEV=$(awk '$2 == "/mnt/disk" { print $1; exit }' /proc/mounts)
+        ok "disk mounted at /mnt/disk from $DEV"
+
+        if touch /mnt/disk/.doctor 2>/dev/null; then
+            rm -f /mnt/disk/.doctor
+            ok "disk is writable"
+        else
+            bad "disk is mounted read only" \
+                "Nothing will persist. Check the kernel log for filesystem errors."
+        fi
+
+        FREE=$(df -m /mnt/disk 2>/dev/null | awk 'END { print $(NF-2) }')
+        case "$FREE" in
+            ''|*[!0-9]*) ;;
+            *)
+                if [ "$FREE" -lt 32 ]; then
+                    warn "only ${FREE}M free on the disk" \
+                         "Installing packages or creating swap will fail."
+                else
+                    ok "${FREE}M free on the disk"
+                fi
+                ;;
+        esac
+    else
+        bad "no disk mounted at /mnt/disk" \
+            "Everything outside /mnt/disk is the initramfs, which is RAM. Installed packages, enabled services, the hostname and the console font will all be gone at the next boot."
+    fi
+fi
+
+
+if [ "$WORKBENCH" -eq 1 ]; then
+    section "Host share"
+
+    if ! grep -q ' /mnt/host ' /proc/mounts 2>/dev/null && [ "$FIX" -eq 1 ]; then
+        mkdir -p /mnt/host 2>/dev/null || true
+        mount -t 9p -o trans=virtio,version=9p2000.L hostshare /mnt/host 2>/dev/null || true
+        if grep -q ' /mnt/host ' /proc/mounts 2>/dev/null; then
+            fix "mounted hostshare at /mnt/host"
+        fi
+    fi
+
+    if grep -q ' /mnt/host ' /proc/mounts 2>/dev/null; then
+        SHARE_FS=$(awk '$2 == "/mnt/host" { print $3; exit }' /proc/mounts)
+        SHARE_OPTS=$(awk '$2 == "/mnt/host" { print $4; exit }' /proc/mounts)
+        if [ "$SHARE_FS" = "9p" ]; then
+            case ",$SHARE_OPTS," in
+                *,ro,*) warn "host share mounted at /mnt/host (9p, read only)" \
+                             "Files from the host can be read but not written." ;;
+                *)      ok "host share mounted at /mnt/host (9p)" ;;
+            esac
+        else
+            warn "/mnt/host is $SHARE_FS, not a 9p share" \
+                 "launch via ./start-workbench.sh so /mnt/host is mounted"
+        fi
+    else
+        warn "/mnt/host is not mounted" \
+             "launch via ./start-workbench.sh so /mnt/host is mounted, or run rezzdoctor --fix"
+    fi
+fi
+
+
+if [ "$WORKBENCH" -eq 1 ]; then
+    section "Toolchain"
+
+    REQ_MISSING=""
+    for t in gcc make git ssh; do
+        have "$t" || REQ_MISSING="$REQ_MISSING $t"
+    done
+
+    if [ -n "$REQ_MISSING" ]; then
+        bad "required tools missing:$REQ_MISSING" \
+            "These ship in the base image. A missing one means the wrong image was booted, or /usr was overwritten."
+    else
+        OPT_MISSING=""
+        for t in cmake gdb strace hx python3 sshd; do
+            have "$t" || OPT_MISSING="$OPT_MISSING $t"
+        done
+        if [ -n "$OPT_MISSING" ]; then
+            ok "base toolchain present (gcc, make, git, ssh)"
+            warn "optional tools missing:$OPT_MISSING" \
+                 "Install them with apk add; they are in the base image but not load bearing."
+        else
+            ok "base toolchain present: gcc make git ssh cmake gdb strace hx"
+        fi
+    fi
+
+    EXTRA_TC=""
+    for t in g++ node cargo go pip3; do
+        have "$t" && EXTRA_TC="$EXTRA_TC $t"
+    done
+    if [ -n "$EXTRA_TC" ]; then
+        ok "extra toolchains installed:$EXTRA_TC"
+    else
+        ok "no extra toolchains installed (apk add g++ nodejs npm rust cargo go py3-pip)"
+    fi
+fi
+
+
+section "Services"
+
+if pidof runsvdir >/dev/null 2>&1; then
+    ok "runsvdir is running"
+
+    RUN_DIR=/etc/runit/runsvdir/default
+    DOWN=""
+    COUNT=0
+    for svc in "$RUN_DIR"/*; do
+        [ -e "$svc" ] || continue
+        [ -f "$svc/run" ] || continue
+        COUNT=$((COUNT + 1))
+        name=$(basename "$svc")
+        state=$(SVDIR="$RUN_DIR" sv status "$name" 2>&1)
+        case "$state" in
+            run:*) ;;
+            *)
+                if [ "$FIX" -eq 1 ] && have rsv; then
+                    rsv up "$name" >/dev/null 2>&1 || true
+                    sleep 1
+                    state=$(SVDIR="$RUN_DIR" sv status "$name" 2>&1)
+                    case "$state" in
+                        run:*) fix "started service $name" ;;
+                        *)     DOWN="$DOWN $name" ;;
+                    esac
+                else
+                    DOWN="$DOWN $name"
+                fi
+                ;;
+        esac
+    done
+
+    if [ "$COUNT" -eq 0 ]; then
+        warn "no services are enabled"
+    elif [ -n "$DOWN" ]; then
+        warn "not running:$DOWN" \
+             "Look at 'rsv status <name>', and /var/log for a reason."
+    else
+        ok "all $COUNT enabled services are running"
+    fi
+
+    if [ "$WORKBENCH" -eq 0 ] && disk_mounted; then
+        MISSING=""
+        for svc in "$RUN_DIR"/*; do
+            [ -e "$svc" ] || continue
+            [ -f "$svc/run" ] || continue
+            name=$(basename "$svc")
+            [ -e "/mnt/disk/services/$name" ] || MISSING="$MISSING $name"
+        done
+        if [ -n "$MISSING" ]; then
+            warn "enabled now but not at the next boot:$MISSING" \
+                 "These have no marker in /mnt/disk/services. Re-run 'systemctl enable <name>' to make them stick."
+        else
+            ok "enabled services will come back after a reboot"
+        fi
+    fi
+else
+    bad "runsvdir is not running" \
+        "No service is being supervised. The system reached a shell some other way."
+fi
+
+
+section "Network"
+
+IFACE_UP=0
+for i in /sys/class/net/*; do
+    [ -e "$i" ] || continue
+    n=$(basename "$i")
+    [ "$n" = "lo" ] && continue
+    if [ "$WORKBENCH" -eq 1 ]; then
+        FLAGS=$(cat "$i/flags" 2>/dev/null)
+        case "$FLAGS" in
+            *[13579bdfBDF]) ;;
+            *) continue ;;
+        esac
+    fi
+    IFACE_UP=1
+    ADDR=$(ifconfig "$n" 2>/dev/null | awk '/inet /{ print $2 }' | sed 's/addr://')
+    if [ -n "$ADDR" ]; then
+        ok "$n has address $ADDR"
+    else
+        if [ "$WORKBENCH" -eq 1 ]; then
+            warn "$n has no address" "Try 'udhcpc -i $n'."
+        else
+            warn "$n has no address" \
+                 "Try 'udhcpc -i $n', or set one with rezzconfig."
+        fi
+    fi
+done
+if [ "$IFACE_UP" -eq 0 ]; then
+    if [ "$WORKBENCH" -eq 1 ]; then
+        warn "no network interface is up" \
+             "The kernel may have no driver for this card. See docs/drivers.md."
+    else
+        warn "no network interface besides loopback" \
+            "The kernel may have no driver for this card. See docs/drivers.md."
+    fi
+fi
+
+if [ -n "$(ip route 2>/dev/null | grep '^default')" ] || \
+   [ -n "$(route -n 2>/dev/null | awk '$1 == "0.0.0.0" { print }')" ]; then
+    ok "a default route is set"
+else
+    warn "no default route" "Nothing outside the local network is reachable."
+fi
+
+if grep -q '^nameserver' /etc/resolv.conf 2>/dev/null; then
+    NS=$(awk '/^nameserver/ { printf "%s ", $2 }' /etc/resolv.conf)
+    ok "resolver configured: $NS"
+else
+    warn "no nameserver in /etc/resolv.conf" \
+         "Names will not resolve, so 'apk update' cannot work."
+fi
+
+
+section "Memory"
+
+MEM_TOTAL=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)
+MEM_AVAIL=$(awk '/^MemAvailable:/ { print $2 }' /proc/meminfo)
+if [ -n "$MEM_TOTAL" ] && [ -n "$MEM_AVAIL" ] && [ "$MEM_TOTAL" -gt 0 ]; then
+    PCT=$(( MEM_AVAIL * 100 / MEM_TOTAL ))
+    if [ "$PCT" -lt 10 ]; then
+        if [ "$WORKBENCH" -eq 1 ]; then
+            bad "only ${PCT}% of memory available ($((MEM_AVAIL / 1024))M)" \
+                "A build or a package install will start swapping, or be killed."
+        else
+            bad "only ${PCT}% of memory available ($((MEM_AVAIL / 1024))M)" \
+                "The root filesystem lives in RAM, so running out takes the whole system with it."
+        fi
+    elif [ "$PCT" -lt 25 ]; then
+        if [ "$WORKBENCH" -eq 1 ]; then
+            warn "${PCT}% of memory available ($((MEM_AVAIL / 1024))M)" \
+                 "A large compile will be slow here."
+        else
+            warn "${PCT}% of memory available ($((MEM_AVAIL / 1024))M)" \
+                 "The root filesystem lives in RAM and counts against this."
+        fi
+    else
+        ok "${PCT}% of memory available ($((MEM_AVAIL / 1024))M)"
+    fi
+fi
+
+SWAP_TOTAL=$(awk '/^SwapTotal:/ { print $2 }' /proc/meminfo)
+if [ -n "$SWAP_TOTAL" ] && [ "$SWAP_TOTAL" -gt 0 ]; then
+    if [ "$WORKBENCH" -eq 1 ]; then
+        ok "swap active, $((SWAP_TOTAL / 1024))M"
+    else
+        BAD_SWAP=""
+        while read -r file _type _size _used _prio; do
+            case "$file" in
+                Filename|/dev/*) continue ;;
+                /mnt/disk/*)     continue ;;
+                *) BAD_SWAP="$BAD_SWAP $file" ;;
+            esac
+        done < /proc/swaps
+        if [ -n "$BAD_SWAP" ]; then
+            bad "swap file is in RAM:$BAD_SWAP" \
+                "Only /mnt/disk is real storage. This consumes the memory it is meant to free. Run 'swap off' and recreate it on the disk."
+        else
+            ok "swap active, $((SWAP_TOTAL / 1024))M, on real storage"
+        fi
+    fi
+else
+    ok "no swap configured"
+fi
+
+
+section "Accounts and tools"
+
+HOME_DIR=$(awk -F: '$1 == "user" { print $6 }' /etc/passwd 2>/dev/null)
+if [ -n "$HOME_DIR" ]; then
+    if [ ! -d "$HOME_DIR" ] && [ "$FIX" -eq 1 ]; then
+        if mkdir -p "$HOME_DIR" 2>/dev/null; then
+            chown user "$HOME_DIR" 2>/dev/null || true
+            if [ -d /etc/skel ]; then
+                cp -a /etc/skel/. "$HOME_DIR"/ 2>/dev/null || true
+            fi
+            fix "created missing home directory $HOME_DIR"
+        fi
+    fi
+    if [ -d "$HOME_DIR" ]; then
+        ok "the user account has a home directory at $HOME_DIR"
+    else
+        warn "the user account points at $HOME_DIR, which does not exist" \
+             "Logging in as user lands nowhere and the shipped /etc/skel is never applied. Run rezzdoctor --fix."
+    fi
+fi
+
+if [ "$WORKBENCH" -eq 1 ]; then
+    MISSING_TOOLS=""
+    for t in apk rsv rezzbench rezzdoctor rezzhelp rezzgrep rezztodo \
+             rezzserve rezzports rezzwatch rezzproject rezzbackup \
+             rezzprofile rezztool rezznet rezzlog rezzmux rezzmenu rezzpkg; do
+        have "$t" || MISSING_TOOLS="$MISSING_TOOLS $t"
+    done
+    if [ -n "$MISSING_TOOLS" ]; then
+        bad "workbench tools missing:$MISSING_TOOLS" \
+            "Copy them back from the repository's usr/bin, or rebuild the image."
+    else
+        ok "the workbench tools are present and executable"
+    fi
+else
+    MISSING_TOOLS=0
+    for t in pkg rsv systemctl font swap rezzconfig; do
+        if [ ! -x "/usr/bin/$t" ]; then
+            bad "/usr/bin/$t is missing or not executable"
+            MISSING_TOOLS=$((MISSING_TOOLS + 1))
+        fi
+    done
+    [ "$MISSING_TOOLS" -eq 0 ] && ok "the RezzOS tools are present and executable"
+fi
+
+if [ -x /usr/bin/setconsolefont ]; then
+    /usr/bin/setconsolefont >/dev/null 2>&1
+    SCF_RC=$?
+    if [ "$SCF_RC" -ge 126 ]; then
+        warn "/usr/bin/setconsolefont will not run (exit $SCF_RC)" \
+             "It is probably linked against a libc this image does not ship, so 'font set' cannot apply a font through the console ioctl."
+    else
+        ok "the console font helper runs"
+    fi
+fi
+
+if [ "$WORKBENCH" -eq 1 ]; then
+    idx_present() {
+        for f in /var/cache/apk/APKINDEX*; do
+            [ -e "$f" ] && return 0
+        done
+        return 1
+    }
+    IDX=0
+    idx_present && IDX=1
+    if [ "$IDX" -eq 0 ] && [ "$FIX" -eq 1 ] && have apk; then
+        if apk update >/dev/null 2>&1; then
+            fix "refreshed the APK index with apk update"
+            idx_present && IDX=1
+        fi
+    fi
+    if [ "$IDX" -eq 1 ]; then
+        ok "package indexes are present"
+    else
+        warn "no package index cached" "Run 'apk update' before installing anything."
+    fi
+else
+    if [ -f /var/cache/pkg/APKINDEX_main ]; then
+        ok "package indexes are present"
+    else
+        warn "no package index cached" "Run 'pkg update' before installing anything."
+    fi
+fi
+
+
+if [ "$VERBOSE" -eq 1 ] && [ "$JSON" -eq 0 ]; then
+    printf "\n${BOLD}${CYAN}Details${NC}\n"
+    printf '  kernel     %s (%s)\n' "$(uname -r 2>/dev/null)" "$(uname -m 2>/dev/null)"
+    printf '  workbench  %s\n' "$([ "$WORKBENCH" -eq 1 ] && echo yes || echo no)"
+    printf '  root mount %s\n' "$(awk '$2 == "/" { print $1 " on " $3 " (" $4 ")" ; exit }' /proc/mounts 2>/dev/null)"
+    for t in gcc g++ make cmake git gdb hx python3 pip3 node npm rustc cargo go; do
+        have "$t" || continue
+        v=$("$t" --version 2>&1 | head -n 1 | cut -c 1-62)
+        printf '  %-10s %s\n' "$t" "$v"
+    done
+fi
+
+if [ "$JSON" -eq 1 ]; then
+    printf '{\n'
+    printf '  "ok": %s,\n  "warnings": %s,\n  "failures": %s,\n' "$PASS" "$WARN" "$FAIL"
+    printf '  "checks": [\n'
+    first=1
+    while IFS="$TAB" read -r sec st msg det; do
+        [ -n "$sec$st$msg$det" ] || continue
+        [ "$first" -eq 1 ] || printf ',\n'
+        first=0
+        printf '    {"section": "%s", "status": "%s", "message": "%s"' \
+            "$(json_esc "$sec")" "$(json_esc "$st")" "$(json_esc "$msg")"
+        if [ -n "$det" ]; then
+            printf ', "detail": "%s"' "$(json_esc "$det")"
+        fi
+        printf '}'
+    done < "$RESULTS"
+    printf '\n  ],\n'
+    printf '  "fixes": ['
+    first=1
+    while IFS="$TAB" read -r sec msg; do
+        [ -n "$msg" ] || continue
+        [ "$first" -eq 1 ] || printf ', '
+        first=0
+        printf '"%s"' "$(json_esc "$msg")"
+    done < "$FIXLOG"
+    printf ']\n}\n'
+else
+    printf "\n${BOLD}%s ok, %s warnings, %s failures${NC}\n" "$PASS" "$WARN" "$FAIL"
+fi
+
+if [ "$FAIL" -gt 0 ]; then
+    exit 1
+fi
+exit 0
