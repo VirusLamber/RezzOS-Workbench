@@ -1,0 +1,5 @@
+#!/bin/sh
+case "${1:-list}" in
+    status) shift; exec rezzprofile list "$@" ;;
+    *) exec rezzprofile "$@" ;;
+esac

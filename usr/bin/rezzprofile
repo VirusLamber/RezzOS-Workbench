@@ -1,0 +1,107 @@
+#!/bin/sh
+
+set -u
+BUILTIN=/usr/share/rezzos-workbench/profiles
+USERDIR=${REZZ_PROFILE_DIR:-${HOME:-/root}/.config/rezzos/profiles}
+
+usage() {
+    cat <<'EOF'
+rezzprofile - repeatable APK/toolchain profiles
+
+usage:
+  rezzprofile list                 list built-in and saved profiles
+  rezzprofile show <name>          show packages in a profile
+  rezzprofile install <name>       install the profile packages
+  rezzprofile load <name>          alias for install
+  rezzprofile remove <name>        remove the profile packages
+  rezzprofile save <name>          save the current /etc/apk/world
+  rezzprofile diff <name>          show packages absent from the current world
+
+aliases: c-cpp=cpp, web-node=web, py=python, full=full-dev
+EOF
+}
+
+die() { echo "rezzprofile: $*" >&2; exit 2; }
+file_for() {
+    name=$1
+    case "$name" in *[!A-Za-z0-9_.-]*) die "invalid profile name: $name" ;; esac
+    if [ -f "$USERDIR/$name.packages" ]; then echo "$USERDIR/$name.packages"; return 0; fi
+    if [ -f "$BUILTIN/$name.packages" ]; then echo "$BUILTIN/$name.packages"; return 0; fi
+    case "$name" in
+        c-cpp|cpp17)      name=cpp ;;
+        web-node|node-web) name=web ;;
+        py|python3)       name=python ;;
+        full|all)         name=full-dev ;;
+        *) return 1 ;;
+    esac
+    if [ -f "$USERDIR/$name.packages" ]; then echo "$USERDIR/$name.packages"
+    elif [ -f "$BUILTIN/$name.packages" ]; then echo "$BUILTIN/$name.packages"
+    else return 1
+    fi
+}
+
+list_profiles() {
+    echo 'PROFILES'
+    for d in "$BUILTIN" "$USERDIR"; do
+        for f in "$d"/*.packages; do
+            [ -f "$f" ] || continue
+            printf '  %-12s %s\n' "$(basename "$f" .packages)" "$d"
+        done
+    done | sort -u
+    echo 'ALIASES'
+    echo '  c-cpp -> cpp   web-node -> web   py -> python   full -> full-dev'
+}
+
+show_profile() {
+    f=$(file_for "$1") || die "profile not found: $1"
+    echo "# $1 ($f)"
+    sed '/^[[:space:]]*#/d;/^[[:space:]]*$/d' "$f"
+}
+
+install_profile() {
+    f=$(file_for "$1") || die "profile not found: $1"
+    echo "Installing profile $1..."
+    while IFS= read -r p; do
+        case "$p" in ''|\#*) continue ;; esac
+        case "$p" in *[!A-Za-z0-9+_.:@=~-]*) die "invalid package entry: $p" ;; esac
+        apk add "$p" || exit $?
+    done < "$f"
+}
+
+remove_profile() {
+    f=$(file_for "$1") || die "profile not found: $1"
+    while IFS= read -r p; do
+        case "$p" in ''|\#*) continue ;; esac
+        apk del "$p" || exit $?
+    done < "$f"
+}
+
+save_profile() {
+    name=$1
+    case "$name" in *[!A-Za-z0-9_.-]*) die "invalid profile name: $name" ;; esac
+    mkdir -p "$USERDIR"
+    [ -r /etc/apk/world ] || die "/etc/apk/world not found"
+    cp /etc/apk/world "$USERDIR/$name.packages"
+    echo "saved $USERDIR/$name.packages"
+}
+
+diff_profile() {
+    f=$(file_for "$1") || die "profile not found: $1"
+    [ -r /etc/apk/world ] || die "/etc/apk/world not found"
+    echo "Packages in $1 that are not in /etc/apk/world:"
+    while IFS= read -r p; do
+        case "$p" in ''|\#*) continue ;; esac
+        grep -qxF "$p" /etc/apk/world || echo "  $p"
+    done < "$f"
+}
+
+case "${1:-help}" in
+    list) list_profiles ;;
+    show) [ $# -ge 2 ] || die "usage: rezzprofile show NAME"; show_profile "$2" ;;
+    install|load|apply) [ $# -ge 2 ] || die "usage: rezzprofile $1 NAME"; install_profile "$2" ;;
+    remove) [ $# -ge 2 ] || die "usage: rezzprofile remove NAME"; remove_profile "$2" ;;
+    save) [ $# -ge 2 ] || die "usage: rezzprofile save NAME"; save_profile "$2" ;;
+    diff) [ $# -ge 2 ] || die "usage: rezzprofile diff NAME"; diff_profile "$2" ;;
+    help|-h|--help) usage ;;
+    *) die "unknown command: $1" ;;
+esac

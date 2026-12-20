@@ -1,0 +1,41 @@
+#!/bin/sh
+
+set -u
+
+usage() {
+    cat <<'EOF'
+rezzlog - view workbench and runit logs
+
+usage:
+  rezzlog                    recent system messages and kernel tail
+  rezzlog boot               recent boot messages
+  rezzlog service NAME       last 50 lines from one service
+  rezzlog follow             follow /var/log/messages
+  rezzlog dmesg              kernel messages
+EOF
+}
+
+service() {
+    name=$1
+    if [ -f "/var/log/$name.log" ]; then tail -n 50 "/var/log/$name.log"
+    elif [ -f "/var/log/$name/current" ]; then tail -n 50 "/var/log/$name/current"
+    else
+        echo "rezzlog: no log found for $name" >&2
+        ls -1 /var/log 2>/dev/null >&2
+        return 1
+    fi
+}
+
+case "${1:-all}" in
+    all|boot)
+        echo '=== /var/log/messages ==='
+        tail -n 80 /var/log/messages 2>/dev/null || echo '(no messages log)'
+        echo '=== kernel tail ==='
+        dmesg 2>/dev/null | tail -n 30
+        ;;
+    service) [ $# -ge 2 ] || { usage >&2; exit 2; }; service "$2" ;;
+    follow) touch /var/log/messages 2>/dev/null || true; tail -f /var/log/messages ;;
+    dmesg) dmesg ;;
+    help|-h|--help) usage ;;
+    *) echo "rezzlog: unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

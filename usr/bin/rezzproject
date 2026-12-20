@@ -1,0 +1,156 @@
+#!/bin/sh
+
+set -u
+
+usage() {
+    cat <<'EOF'
+rezzproject - create and work with common development projects
+
+usage:
+  rezzproject new <type> <directory>   create a starter project
+  rezzproject detect [directory]       identify a project type
+  rezzproject build [directory]        run the native build command
+  rezzproject test [directory]         run the native test command
+  rezzproject run [directory]          run the native program
+  rezzproject help                    this text
+
+types: c, cpp, rust, go, node, python
+EOF
+}
+
+die() { echo "rezzproject: $*" >&2; exit 2; }
+
+detect() {
+    d=${1:-.}
+    [ -d "$d" ] || die "directory not found: $d"
+    if [ -f "$d/CMakeLists.txt" ]; then echo cpp
+    elif [ -f "$d/Cargo.toml" ]; then echo rust
+    elif [ -f "$d/go.mod" ]; then echo go
+    elif [ -f "$d/package.json" ]; then echo node
+    elif [ -f "$d/pyproject.toml" ] || [ -f "$d/requirements.txt" ]; then echo python
+    elif [ -f "$d/Makefile" ] || [ -f "$d/main.c" ]; then echo c
+    else echo unknown
+    fi
+}
+
+new_project() {
+    type=$1
+    d=$2
+    [ -e "$d" ] && die "path already exists: $d"
+    mkdir -p "$d" || die "cannot create $d"
+    case "$type" in
+    c)
+        cat > "$d/main.c" <<'EOF'
+#include <stdio.h>
+int main(void) { puts("hello from RezzOS"); return 0; }
+EOF
+        cat > "$d/Makefile" <<'EOF'
+CC ?= cc
+CFLAGS ?= -Wall -Wextra -O2
+hello: main.c
+	$(CC) $(CFLAGS) -o $@ $<
+clean:
+	rm -f hello
+EOF
+        ;;
+    cpp)
+        cat > "$d/main.cpp" <<'EOF'
+#include <iostream>
+int main() { std::cout << "hello from RezzOS\n"; return 0; }
+EOF
+        cat > "$d/CMakeLists.txt" <<'EOF'
+cmake_minimum_required(VERSION 3.15)
+project(rezzhello LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+add_executable(rezzhello main.cpp)
+EOF
+        ;;
+    rust)
+        mkdir -p "$d/src"
+        cat > "$d/Cargo.toml" <<'EOF'
+[package]
+name = "rezzhello"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+EOF
+        cat > "$d/src/main.rs" <<'EOF'
+fn main() { println!("hello from RezzOS"); }
+EOF
+        ;;
+    go)
+        cat > "$d/go.mod" <<'EOF'
+module example.com/rezzhello
+
+go 1.22
+EOF
+        cat > "$d/main.go" <<'EOF'
+package main
+import "fmt"
+func main() { fmt.Println("hello from RezzOS") }
+EOF
+        ;;
+    node)
+        cat > "$d/package.json" <<'EOF'
+{
+  "name": "rezzhello",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": { "start": "node index.js", "test": "node --test" }
+}
+EOF
+        printf "console.log('hello from RezzOS');\n" > "$d/index.js"
+        ;;
+    python)
+        cat > "$d/pyproject.toml" <<'EOF'
+[project]
+name = "rezzhello"
+version = "0.1.0"
+requires-python = ">=3.10"
+EOF
+        cat > "$d/main.py" <<'EOF'
+#!/usr/bin/env python3
+print("hello from RezzOS")
+EOF
+        chmod +x "$d/main.py"
+        ;;
+    *) die "unknown project type: $type" ;;
+    esac
+    printf 'created %s project in %s\n' "$type" "$d"
+}
+
+run_in_project() {
+    action=$1
+    d=${2:-.}
+    [ -d "$d" ] || die "directory not found: $d"
+    type=$(detect "$d")
+    cd "$d" || die "cannot enter $d"
+    case "$action:$type" in
+    build:c|test:c) make ;;
+    run:c) ./hello 2>/dev/null || ./a.out ;;
+    build:cpp) mkdir -p build && cmake -S . -B build && cmake --build build ;;
+    test:cpp) cmake --build build 2>/dev/null || { mkdir -p build; cmake -S . -B build && cmake --build build; } ;;
+    run:cpp) ./build/rezzhello ;;
+    build:rust) cargo build ;;
+    test:rust) cargo test ;;
+    run:rust) cargo run ;;
+    build:go) go build ./... ;;
+    test:go) go test ./... ;;
+    run:go) go run . ;;
+    build:node) npm install ;;
+    test:node) npm test ;;
+    run:node) npm start ;;
+    build:python|test:python) python3 -m compileall . ;;
+    run:python) python3 main.py ;;
+    *) die "cannot $action: unsupported or undetected project ($type)" ;;
+    esac
+}
+
+case "${1:-help}" in
+    new) [ $# -eq 3 ] || die "usage: rezzproject new TYPE DIRECTORY"; new_project "$2" "$3" ;;
+    detect) detect "${2:-.}" ;;
+    build|test|run) run_in_project "$1" "${2:-.}" ;;
+    help|-h|--help) usage ;;
+    *) die "unknown command: $1" ;;
+esac

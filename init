@@ -1,0 +1,319 @@
+#!/bin/sh
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs dev /dev
+mkdir -p /dev/pts
+mount -t devpts devpts /dev/pts -o mode=0620,ptmxmode=0666 2>/dev/null || mount -t devpts devpts /dev/pts 2>/dev/null || true
+ln -sf /dev/pts/ptmx /dev/ptmx
+
+root_src=$(awk '$2=="/" {print $1; exit}' /proc/mounts 2>/dev/null)
+case "$root_src" in
+    /dev/*) MODE=disk ;;
+    *)      MODE=live ;;
+esac
+
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+mkdir -p /run /tmp /var/run /var/log /var/service
+mount -t tmpfs tmpfs /run
+mount -t tmpfs tmpfs /tmp
+chmod 1777 /tmp
+ln -sfn /etc/runit/runsvdir/default /var/service 2>/dev/null || true
+
+echo 0 > /proc/sys/kernel/printk
+
+if [ -f /etc/workbench ]; then
+    mkdir -p /mnt/host
+    mount -t 9p -o trans=virtio,version=9p2000.L hostshare /mnt/host 2>/dev/null || true
+
+    if [ -x /usr/bin/rezzsplash ]; then
+        /usr/bin/rezzsplash start >/dev/null 2>&1 || true
+        SPLASH=1
+    fi
+fi
+SPLASH=${SPLASH:-0}
+splash_step() {
+    [ "$SPLASH" = 1 ] || return 0
+    /usr/bin/rezzsplash step "$1" "$2" >/dev/null 2>&1 || true
+}
+
+if [ -x /sbin/udevd ]; then
+    timeout 5 /sbin/udevd --daemon
+    timeout 5 udevadm trigger
+    timeout 10 udevadm settle
+fi
+splash_step 16 "Initializing devices"
+
+if [ "$MODE" = disk ]; then
+    mount -a 2>/dev/null || true
+    swapon -a 2>/dev/null || true
+fi
+
+if [ "$MODE" = disk ]; then
+    SAVED_HN=$(head -n 1 /etc/hostname 2>/dev/null | tr -d '[:space:]')
+    case "$SAVED_HN" in
+        ""|*[!a-zA-Z0-9.-]*) hostname rezzos ;;
+        *) hostname "$SAVED_HN" ;;
+    esac
+else
+    hostname rezzos
+fi
+splash_step 26 "Preparing filesystem"
+
+if [ "$MODE" = live ]; then
+if ! grep -q "^user:" /etc/passwd 2>/dev/null; then
+    echo "user:x:1000:" >> /etc/group
+    echo "user:x:1000:1000:User:/home/user:/bin/bash" >> /etc/passwd
+fi
+
+if ! grep -q "^messagebus:" /etc/passwd 2>/dev/null; then
+    echo "messagebus:x:101:" >> /etc/group
+    echo "messagebus:x:101:101:messagebus:/nonexistent:/bin/false" >> /etc/passwd
+fi
+if ! grep -q "^netdev:" /etc/group 2>/dev/null; then
+    echo "netdev:x:102:" >> /etc/group
+fi
+
+if [ ! -d /home/user ]; then
+    mkdir -p /home/user
+    [ -d /etc/skel ] && cp -a /etc/skel/. /home/user/ 2>/dev/null
+    chown -R 1000:1000 /home/user
+    chmod 755 /home/user
+fi
+fi
+
+if [ "$MODE" = live ]; then
+
+looks_like_rezz_disk() {
+    test -d /mnt/disk/usr && test -d /mnt/disk/bin && return 1
+
+    test -z "$(ls -A /mnt/disk 2>/dev/null | grep -vx 'lost+found')" && return 0
+
+    test -d /mnt/disk/packages && return 0
+    test -d /mnt/disk/services && return 0
+    test -f /mnt/disk/swapfile && return 0
+    test -f /mnt/disk/etc/font.conf && return 0
+    return 1
+}
+
+mkdir -p /mnt/disk
+for disk in /dev/vda /dev/vda1 /dev/sda /dev/sda1 /dev/sdb /dev/sdb1; do
+    [ -b "$disk" ] || continue
+    mount -t ext4 "$disk" /mnt/disk 2>/dev/null || continue
+    looks_like_rezz_disk && break
+    umount /mnt/disk 2>/dev/null
+done
+
+fi
+
+
+detect_netif() {
+    for n in /sys/class/net/*; do
+        n=${n##*/}
+        case "$n" in
+            lo|wl*|docker*|veth*|br*|virbr*|sit*|tun*|tap*|dummy*|bond*) continue ;;
+        esac
+        echo "$n"
+        return 0
+    done
+    return 1
+}
+
+splash_step 36 "Bringing up network"
+NETIF=""
+i=0
+while [ "$i" -lt 40 ]; do
+    NETIF=$(detect_netif)
+    [ -n "$NETIF" ] && break
+    sleep 0.2
+    i=$((i + 1))
+done
+
+ifconfig lo 127.0.0.1 up
+
+STATIC_SRC=""
+if [ -f /mnt/disk/etc/network.conf ]; then
+    cp /mnt/disk/etc/network.conf /etc/network.conf 2>/dev/null || true
+    . /etc/network.conf 2>/dev/null || true
+    [ -n "${IP:-}" ] && STATIC_SRC=1
+    [ -n "${IFACE:-}" ] && NETIF="$IFACE"
+fi
+
+if [ -z "$NETIF" ]; then
+    echo "network: no wired interface found, skipping" > /var/log/network.log
+elif [ -n "$STATIC_SRC" ]; then
+    ifconfig "$NETIF" up
+    sleep 0.2
+    ifconfig "$NETIF" "$IP" netmask "${MASK:-255.255.255.0}" up
+    [ -n "${GW:-}" ] && route add default gw "$GW" 2>/dev/null || true
+    : > /etc/resolv.conf
+    for ns in $DNS; do
+        echo "nameserver $ns" >> /etc/resolv.conf
+    done
+else
+    ip link set "$NETIF" up 2>/dev/null || ifconfig "$NETIF" up
+    sleep 0.2
+
+    i=0
+    while [ "$i" -lt 10 ]; do
+        [ "$(cat /sys/class/net/$NETIF/carrier 2>/dev/null)" = 1 ] && break
+        sleep 1
+        i=$((i + 1))
+    done
+
+    udhcpc -b -i "$NETIF" -t 5 -s /usr/share/udhcpc/default.script \
+        > /var/log/udhcpc.log 2>&1
+
+    i=0
+    while [ "$i" -lt 20 ]; do
+        ip -4 addr show dev "$NETIF" 2>/dev/null | grep -q "inet " && break
+        sleep 1
+        i=$((i + 1))
+    done
+
+    if ! ip -4 addr show dev "$NETIF" 2>/dev/null | grep -q "inet "; then
+        if [ -n "$(ls -A /sys/bus/virtio/devices 2>/dev/null)" ]; then
+            ifconfig "$NETIF" 10.0.2.15 netmask 255.255.255.0 up
+            route add default gw 10.0.2.2 2>/dev/null || true
+        fi
+    fi
+
+    if ! grep -q '^nameserver' /etc/resolv.conf 2>/dev/null; then
+        echo "nameserver 8.8.8.8" > /etc/resolv.conf
+    fi
+fi
+splash_step 48 "Loading persistent data"
+
+if [ "$MODE" = live ]; then
+
+if [ -f /mnt/disk/etc/hostname ]; then
+    SAVED_HN=$(head -n 1 /mnt/disk/etc/hostname 2>/dev/null | tr -d '[:space:]')
+    case "$SAVED_HN" in
+        ""|*[!a-zA-Z0-9.-]*) ;;
+        *)
+            hostname "$SAVED_HN"
+            echo "$SAVED_HN" > /etc/hostname
+            sed -i "s/^127\.0\.0\.1 .*/127.0.0.1 $SAVED_HN localhost/" /etc/hosts 2>/dev/null || true
+            ;;
+    esac
+fi
+
+if [ -f /mnt/disk/etc/font.conf ]; then
+    cp /mnt/disk/etc/font.conf /etc/font.conf 2>/dev/null || true
+    FONT=$(grep -o 'FONT=[^ ]*' /etc/font.conf | cut -d= -f2)
+    if [ -n "$FONT" ]; then
+        if [ -w /sys/module/fbcon/parameters/font ]; then
+            echo "$FONT" > /sys/module/fbcon/parameters/font 2>/dev/null || true
+        fi
+        if [ -x /usr/bin/setconsolefont ]; then
+            /usr/bin/setconsolefont "$FONT" 2>/dev/null || true
+        fi
+    fi
+fi
+
+if [ -f /mnt/disk/etc/keymap.conf ]; then
+    cp /mnt/disk/etc/keymap.conf /etc/keymap.conf 2>/dev/null || true
+fi
+
+if [ -f /mnt/disk/etc/localtime ]; then
+    cp -f /mnt/disk/etc/localtime /etc/localtime 2>/dev/null || true
+    if [ -f /mnt/disk/etc/timezone ]; then
+        cp -f /mnt/disk/etc/timezone /etc/timezone 2>/dev/null || true
+    fi
+fi
+
+if [ -f /mnt/disk/etc/passwd ]; then
+    cp -f /mnt/disk/etc/passwd /etc/passwd 2>/dev/null || true
+fi
+if [ -f /mnt/disk/etc/shadow ]; then
+    cp -f /mnt/disk/etc/shadow /etc/shadow 2>/dev/null || true
+    chmod 0600 /etc/shadow 2>/dev/null || true
+fi
+if [ -f /mnt/disk/etc/group ]; then
+    cp -f /mnt/disk/etc/group /etc/group 2>/dev/null || true
+fi
+
+if [ -d /mnt/disk/home ]; then
+    mkdir -p /home
+    mount --bind /mnt/disk/home /home 2>/dev/null || cp -a /mnt/disk/home/. /home/ 2>/dev/null || true
+fi
+
+if [ -d /mnt/disk/var/lib/iwd ]; then
+    mkdir -p /var/lib/iwd
+    mount --bind /mnt/disk/var/lib/iwd /var/lib/iwd 2>/dev/null \
+        || cp -a /mnt/disk/var/lib/iwd/. /var/lib/iwd/ 2>/dev/null || true
+fi
+
+if [ -x /usr/bin/pkg ]; then
+    /usr/bin/pkg restore
+fi
+
+fi # MODE=live
+
+if [ -f /mnt/disk/swapfile ]; then
+    swapon /mnt/disk/swapfile 2>/dev/null || true
+fi
+
+if [ -d /mnt/disk/services ]; then
+    for svc in /mnt/disk/services/*; do
+        [ -f "$svc" ] || continue
+        svc_name=$(basename "$svc")
+        if [ -d "/etc/sv/$svc_name" ]; then
+            ln -sfn "/etc/sv/$svc_name" "/etc/runit/runsvdir/default/$svc_name" 2>/dev/null || true
+        fi
+    done
+fi
+splash_step 62 "Registering services"
+
+if [ ! -f /etc/workbench ] && [ ! -f /usr/share/glib-2.0/schemas/gschemas.compiled ]; then
+    echo "Configuring GTK/Desktop caches..."
+    /usr/bin/glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
+    if [ -x /usr/bin/gdk-pixbuf-query-loaders ]; then
+        /usr/bin/gdk-pixbuf-query-loaders > /usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache 2>/dev/null || true
+    fi
+    if [ -x /usr/bin/update-mime-database ]; then
+        /usr/bin/update-mime-database /usr/share/mime 2>/dev/null || true
+    fi
+    if [ -x /usr/bin/update-desktop-database ]; then
+        /usr/bin/update-desktop-database /usr/share/applications 2>/dev/null || true
+    fi
+    if [ -x /usr/bin/gtk-update-icon-cache ]; then
+        /usr/bin/gtk-update-icon-cache -f -t /usr/share/icons/Adwaita 2>/dev/null || true
+        /usr/bin/gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
+    fi
+
+    if [ -f /proc/sys/kernel/kptr_restrict ]; then
+    echo "2" > /proc/sys/kernel/kptr_restrict 2>/dev/null || true
+    fi
+
+    if [ -f /proc/sys/kernel/dmesg_restrict ]; then
+    echo "1" > /proc/sys/kernel/dmesg_restrict 2>/dev/null || true
+    fi
+
+    if [ -f /proc/sys/net/core/bpf_jit_harden ]; then
+    echo "2" > /proc/sys/net/core/bpf_jit_harden 2>/dev/null || true
+    fi
+
+    if [ -f /proc/sys/kernel/modules_disabled ]; then
+    echo "1" > /proc/sys/kernel/modules_disabled 2>/dev/null || true
+    fi
+fi
+
+splash_step 78 "Updating certificates"
+if [ -x /usr/sbin/update-ca-certificates ]; then
+    echo "Updating CA certificates..."
+    /usr/sbin/update-ca-certificates
+elif [ -x /usr/bin/update-ca-certificates ]; then
+    echo "Updating CA certificates..."
+    /usr/bin/update-ca-certificates
+fi
+
+if [ "$SPLASH" = 1 ]; then
+    splash_step 92 "Starting desktop"
+    /usr/bin/rezzsplash done >/dev/null 2>&1 || true
+fi
+
+clear
+echo ""
+
+exec runsvdir /etc/runit/runsvdir/default

@@ -1,0 +1,214 @@
+#!/bin/sh
+
+BOLD=$(printf '\033[1m')
+DIM=$(printf '\033[2m')
+CYAN=$(printf '\033[1;36m')
+GREEN=$(printf '\033[1;32m')
+YELLOW=$(printf '\033[1;33m')
+RED=$(printf '\033[1;31m')
+NC=$(printf '\033[0m')
+
+TZ_FILE="${REZZDESK_TZ_FILE:-/etc/timezone}"
+CLOCK_FMT='%a %d %b  %H:%M'
+PROG=rezzdesk
+
+usage() {
+    printf '  %s%s%s - RezzOS-Workbench desktop companion (clock + task list + timezone)\n\n' "$BOLD" "$PROG" "$NC"
+    printf '  %susage%s\n' "$CYAN" "$NC"
+    printf '    rezzdesk              what the desktop is showing (panel, clock, windows)\n'
+    printf '    rezzdesk clock        print the current clock line\n'
+    printf '    rezzdesk tasks        open windows in the X session (task manager)\n'
+    printf '    rezzdesk procs        top processes: state, %-CPU, rss, command\n'
+    printf '    rezzdesk tz           show the timezone the clock uses\n'
+    printf '    rezzdesk tz <ZONE>    set the timezone, e.g. Europe/Moscow\n'
+    printf '    rezzdesk -h           this text\n\n'
+    printf '  %sexamples%s\n' "$CYAN" "$NC"
+    printf '    rezzdesk\n'
+    printf '    rezzdesk tz Asia/Almaty\n'
+    printf '    rezzdesk tasks\n'
+}
+
+current_tz() {
+    if [ -r "$TZ_FILE" ]; then
+        tr -d ' \t\r\n' < "$TZ_FILE" 2>/dev/null
+    fi
+}
+
+clock_line() {
+    tz=$(current_tz)
+    if [ -n "$tz" ]; then
+        TZ="$tz" date "+$CLOCK_FMT" 2>/dev/null || date "+$CLOCK_FMT"
+    else
+        date "+$CLOCK_FMT"
+    fi
+}
+
+cmd_tz() {
+    if [ $# -eq 0 ]; then
+        tz=$(current_tz)
+        if [ -n "$tz" ]; then
+            printf '%s%s%s\n' "$BOLD" "$tz" "$NC"
+        else
+            printf '%s(not set - the clock uses UTC/system time)%s\n' "$DIM" "$NC"
+        fi
+        return 0
+    fi
+    zone=$1
+    if [ ! -f "/usr/share/zoneinfo/$zone" ]; then
+        printf 'rezzdesk: unknown timezone: %s (install tzdata with: apk add tzdata)\n' "$zone" >&2
+        printf 'Try: ls /usr/share/zoneinfo/Africa | head\n' >&2
+        return 2
+    fi
+    mkdir -p "$(dirname "$TZ_FILE")" 2>/dev/null
+    printf '%s\n' "$zone" > "$TZ_FILE" || {
+        printf 'rezzdesk: cannot write %s\n' "$TZ_FILE" >&2
+        return 1
+    }
+    ln -sf "/usr/share/zoneinfo/$zone" /etc/localtime 2>/dev/null || true
+    printf 'timezone set to %s (restart the desktop to move the clock: rsv restart gui)\n' "$zone"
+    return 0
+}
+
+x_windows() {
+    command -v python3 >/dev/null 2>&1 || return 1
+    python3 - <<'PY' 2>/dev/null
+import ctypes
+
+try:
+    x11 = ctypes.CDLL("libX11.so.6")
+except OSError:
+    raise SystemExit(1)
+
+x11.XOpenDisplay.restype = ctypes.c_void_p
+x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+x11.XDefaultRootWindow.restype = ctypes.c_ulong
+x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+x11.XQueryTree.argtypes = [ctypes.c_void_p, ctypes.c_ulong,
+                           ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong),
+                           ctypes.POINTER(ctypes.POINTER(ctypes.c_ulong)), ctypes.POINTER(ctypes.c_uint)]
+x11.XFetchName.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_char_p)]
+x11.XFree.argtypes = [ctypes.c_void_p]
+x11.XInternAtom.restype = ctypes.c_ulong
+x11.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+x11.XGetWindowProperty.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_long,
+                                   ctypes.c_long, ctypes.c_int, ctypes.c_ulong,
+                                   ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_int),
+                                   ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong),
+                                   ctypes.POINTER(ctypes.c_void_p)]
+
+dpy = x11.XOpenDisplay(None)
+if not dpy:
+    raise SystemExit(1)
+root = x11.XDefaultRootWindow(dpy)
+
+def ewmh_title(w):
+    atom = x11.XInternAtom(dpy, b"_NET_WM_NAME", 0)
+    utf8 = x11.XInternAtom(dpy, b"UTF8_STRING", 0)
+    t = ctypes.c_ulong(); fmt = ctypes.c_int(); n = ctypes.c_ulong(); rest = ctypes.c_ulong()
+    data = ctypes.c_void_p()
+    if x11.XGetWindowProperty(dpy, w, atom, 0, 1024, 0, utf8, ctypes.byref(t), ctypes.byref(fmt),
+                              ctypes.byref(n), ctypes.byref(rest), ctypes.byref(data)) == 0 and data.value:
+        s = ctypes.string_at(data.value, n.value).decode("utf-8", "replace")
+        x11.XFree(data)
+        return s
+    return ""
+
+def walk_tree(w):
+    r = ctypes.c_ulong(); p = ctypes.c_ulong()
+    kids = ctypes.POINTER(ctypes.c_ulong)(); n = ctypes.c_uint()
+    if not x11.XQueryTree(dpy, w, ctypes.byref(r), ctypes.byref(p), ctypes.byref(kids), ctypes.byref(n)):
+        return
+    for i in range(n.value):
+        c = kids[i]
+        title = ewmh_title(c)
+        if not title:
+            nm = ctypes.c_char_p()
+            if x11.XFetchName(dpy, c, ctypes.byref(nm)):
+                if nm.value:
+                    title = nm.value.decode("utf-8", "replace")
+                x11.XFree(nm)
+        if title:
+            print("%d\t%s" % (c, title))
+        walk_tree(c)
+
+walk_tree(root)
+PY
+}
+
+list_windows() {
+    if x_windows > /tmp/.rezzdesk.win 2>/dev/null && [ -s /tmp/.rezzdesk.win ]; then
+        printf '  %s%-10s %s%s\n' "$CYAN" "ID" "TITLE" "$NC"
+        while IFS="$(printf '\t')" read -r id title; do
+            printf '  %-10s %s\n' "$id" "$title"
+        done < /tmp/.rezzdesk.win
+        rm -f /tmp/.rezzdesk.win
+        return 0
+    fi
+    rm -f /tmp/.rezzdesk.win
+    printf '  %s(window list needs an X session and python3)%s\n' "$DIM" "$NC"
+    return 1
+}
+
+list_procs() {
+    printf '  %s%-6s %-8s %-5s %-7s %s%s\n' "$BOLD" "PID" "USER" "S" "RSS" "COMMAND" "$NC"
+    ps -o pid,user,stat,rss,args 2>/dev/null | head -16 | tail -15 | sed 's/^/  /'
+}
+
+list_tasks() {
+    printf '%sopen windows%s\n' "$CYAN" "$NC"
+    if [ -n "${DISPLAY:-}" ]; then
+        if list_windows; then
+            printf '\n%sprocesses%s\n' "$CYAN" "$NC"
+            list_procs
+            return 0
+        fi
+    else
+        printf '  %s(no DISPLAY - the desktop session is not reachable from this shell)%s\n' "$DIM" "$NC"
+    fi
+    printf '\n%sprocesses%s\n' "$CYAN" "$NC"
+    list_procs
+}
+
+cmd_status() {
+    printf '%sRezzOS-Workbench desktop%s\n' "$BOLD" "$NC"
+    printf '  display : %s\n' "${DISPLAY:-(not set)}"
+    printf '  session : '
+    if ps 2>/dev/null | grep -q "[j]wm"; then
+        printf '%srunning%s (jwm)\n' "$GREEN" "$NC"
+    elif ps 2>/dev/null | grep -q "[X]org"; then
+        printf '%sXorg without JWM%s\n' "$YELLOW" "$NC"
+    else
+        if [ -e /etc/runit/runsvdir/default/gui ]; then
+            start_hint="rsv up gui"
+        else
+            start_hint="rsv enable gui"
+        fi
+        printf '%snot running%s  (start with: %s)\n' "$RED" "$NC" "$start_hint"
+    fi
+    printf '  clock   : %s\n' "$(clock_line)"
+    printf '  timezone: %s\n' "$(current_tz || printf '(system default)')"
+    printf '\n%sopen windows%s\n' "$CYAN" "$NC"
+    if [ -n "${DISPLAY:-}" ]; then
+        list_windows || true
+    else
+        printf '  %s(none - no DISPLAY in this shell)%s\n' "$DIM" "$NC"
+    fi
+}
+
+case "${1:-}" in
+    -h|--help) usage; exit 0 ;;
+    "") cmd_status; exit 0 ;;
+    clock) clock_line; exit 0 ;;
+    tasks|task|win|windows) list_tasks; exit 0 ;;
+    procs|proc|top|ps) list_procs; exit 0 ;;
+    tz|timezone)
+        shift
+        cmd_tz "$@"
+        exit $?
+        ;;
+    *)
+        printf '%s: unknown command: %s\n' "$PROG" "$1" >&2
+        usage >&2
+        exit 2
+        ;;
+esac

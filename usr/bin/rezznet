@@ -1,0 +1,100 @@
+#!/bin/sh
+
+set -u
+
+usage() {
+    cat <<'EOF'
+rezznet - network status and connectivity diagnostics
+
+usage:
+  rezznet status                 interfaces, addresses and gateway
+  rezznet dns [name]             resolver configuration or lookup
+  rezznet route                  routing table
+  rezznet ping [host]            ping the gateway or a supplied host
+  rezznet http <url>             HTTP(S) reachability check
+  rezznet ssh [user@host] [port] SSH access info, or connect to a remote host
+  rezznet all                    run status, DNS and route checks
+EOF
+}
+
+status() {
+    echo '=== interfaces ==='
+    ip -br addr 2>/dev/null || ip addr
+    echo '=== gateway ==='
+    ip route 2>/dev/null | awk '/^default/ {print; found=1} END {if (!found) print "(no default route)"}'
+    echo '=== DNS ==='
+    awk '/^nameserver/ {print}' /etc/resolv.conf 2>/dev/null || echo '(no resolv.conf)'
+}
+
+dns() {
+    if [ $# -eq 0 ]; then
+        awk '/^nameserver|^search|^domain/ {print}' /etc/resolv.conf 2>/dev/null
+        return
+    fi
+    nslookup "$1" 2>&1
+}
+
+ping_host() {
+    host=${1:-$(ip route 2>/dev/null | awk '/^default/ {print $3; exit}')}
+    [ -n "$host" ] || { echo 'rezznet: no host or default gateway' >&2; exit 1; }
+    echo "=== ping $host ==="
+    ping -c 1 -W 3 "$host"
+}
+
+http_check() {
+    url=$1
+    echo "=== HTTP check: $url ==="
+    wget -S -O /dev/null -T 8 "$url" 2>&1 | tail -n 12
+}
+
+ssh_info() {
+    echo '=== ssh server ==='
+    if pidof sshd >/dev/null 2>&1 || pidof dropbear >/dev/null 2>&1; then
+        echo 'ssh server is running'
+    elif [ -x /etc/sv/sshd/run ] || [ -x /etc/sv/ssh/run ]; then
+        echo 'ssh server is not running (start it with: rsv up sshd)'
+    elif [ -x /etc/sv/dropbear/run ]; then
+        echo 'dropbear is not running (start it with: rsv up dropbear)'
+    else
+        echo 'ssh server service not found'
+    fi
+    echo '=== guest addresses ==='
+    ip -4 addr 2>/dev/null | awk '/inet / { sub("/.*", "", $2); print "  " $2 " " $NF }'
+    echo '=== host access ==='
+    echo '  ssh -p 2222 root@localhost   (password: rezzos)'
+    echo '  from this guest to another machine:'
+    echo '  rezznet ssh user@example.com [port]'
+    if [ -r /root/.ssh/authorized_keys ]; then
+        n=$(grep -c -v '^[[:space:]]*$' /root/.ssh/authorized_keys 2>/dev/null || true)
+        echo "  authorized keys for root: ${n:-0}"
+    else
+        echo '  authorized keys for root: none (password login)'
+    fi
+}
+
+ssh_connect() {
+    target=$1
+    port=${2:-22}
+    case "$port" in ''|*[!0-9]*) echo "rezznet: invalid port: $port" >&2; exit 2 ;; esac
+    command -v ssh >/dev/null 2>&1 || { echo 'rezznet: ssh client is not installed' >&2; exit 1; }
+    echo "=== ssh $target (port $port) ==="
+    exec ssh -p "$port" "$target"
+}
+
+case "${1:-status}" in
+    status) status ;;
+    dns) shift; dns "$@" ;;
+    route) ip route ;;
+    ping) shift; ping_host "$@" ;;
+    http) [ $# -ge 2 ] || { usage >&2; exit 2; }; http_check "$2" ;;
+    ssh)
+        shift
+        if [ $# -eq 0 ]; then ssh_info
+        elif [ $# -le 2 ]; then ssh_connect "$@"
+        else usage >&2; exit 2
+        fi
+        ;;
+    all) status; echo; dns; echo; ip route ;;
+    help|-h|--help) usage ;;
+    *) echo "rezznet: unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

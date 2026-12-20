@@ -1,0 +1,30 @@
+#!/bin/sh
+export PATH=/sbin:/bin:/usr/bin:/usr/sbin
+[ -x /usr/sbin/udevadm ] && udevadm settle 2>/dev/null || true
+
+for lock in /tmp/.X*-lock; do
+    [ -f "$lock" ] || continue
+    pid=$(tr -d ' \t\r\n' < "$lock" 2>/dev/null)
+    case "$pid" in ''|*[!0-9]*) continue ;; esac
+    kill -0 "$pid" 2>/dev/null || {
+        num=${lock#/tmp/.X}
+        rm -f "$lock" "/tmp/.X11-unix/X${num%-lock}"
+    }
+done
+
+GUI_USER=$(awk -F: '$3 == 1000 {print $1; exit}' /etc/passwd 2>/dev/null)
+if [ -n "$GUI_USER" ]; then
+    GUI_HOME=$(awk -F: -v u="$GUI_USER" '$1 == u {print $6; exit}' /etc/passwd 2>/dev/null)
+    GUI_HOME="${GUI_HOME:-/home/$GUI_USER}"
+    if [ -d "$GUI_HOME" ]; then
+        export HOME="$GUI_HOME"
+        export USER="$GUI_USER"
+        cd "$HOME"
+        exec setsid su - "$GUI_USER" -c "startx -- :0 vt7 -keeptty" </dev/null >/dev/null 2>&1
+    fi
+fi
+
+export HOME=/root
+export USER=root
+cd /root
+exec setsid startx -- :0 vt7 -keeptty </dev/null >/dev/null 2>&1

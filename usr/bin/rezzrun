@@ -1,0 +1,27 @@
+#!/bin/sh
+
+set -u
+
+if [ "$#" -lt 2 ]; then
+    printf 'usage: rezzrun TITLE COMMAND [ARG...]\n' >&2
+    exit 2
+fi
+
+rterm=/usr/bin/rterm
+[ -x "$rterm" ] || rterm=rterm
+command -v "$rterm" >/dev/null 2>&1 || {
+    printf 'rezzrun: rterm is not installed\n' >&2
+    exit 1
+}
+
+title=$1
+shift
+
+exec "$rterm" -e /bin/sh -c '
+    printf "\033]0;%s\007" "$1"
+    shift
+    "$@"
+    rc=$?
+    printf "\n[exit %s] Press Enter to close..." "$rc"
+    IFS= read -r _
+' rezzrun "$title" "$@"

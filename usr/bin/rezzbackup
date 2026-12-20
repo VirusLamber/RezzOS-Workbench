@@ -1,0 +1,176 @@
+#!/bin/sh
+
+set -u
+SHARE_MOUNTED=0
+grep -q ' /mnt/host ' /proc/mounts 2>/dev/null && SHARE_MOUNTED=1
+if [ "$SHARE_MOUNTED" -eq 1 ]; then
+    WORKSPACE=${REZZ_WORKSPACE_DIR:-/mnt/host/.rezz}
+else
+    WORKSPACE=${REZZ_WORKSPACE_DIR:-/root/.rezz}
+fi
+BASE=${REZZ_BACKUP_DIR:-$WORKSPACE/backups}
+EXPORT_DIR=${REZZ_EXPORT_DIR:-$WORKSPACE/exports}
+
+usage() {
+    cat <<EOF
+rezzbackup - save and restore a RezzOS-Workbench environment
+
+usage:
+  rezzbackup init                create the .rezz workspace directories
+  rezzbackup create [name]       archive /etc, /root, /home and package state
+  rezzbackup list                list available archives
+  rezzbackup restore <archive>   restore an archive onto the current system
+  rezzbackup manifest            print the package/toolchain manifest
+  rezzbackup export-toolchain [name]
+                                 bundle world.packages, versions and reproduce.sh
+
+notes:
+  workspace : .rezz/{backups,exports,projects,logs} on the host share, or
+              /root/.rezz when /mnt/host is not mounted
+  archives  : $BASE/*.tar.gz
+  exports   : $EXPORT_DIR/<name>.tar.gz
+EOF
+}
+
+die() { echo "rezzbackup: $*" >&2; exit 2; }
+
+init_workspace() {
+    mkdir -p /tmp/rezzbackup || die "cannot create /tmp/rezzbackup"
+    for d in backups exports projects logs; do
+        mkdir -p "$WORKSPACE/$d" || die "cannot create $WORKSPACE/$d"
+    done
+    [ "$BASE" = "$WORKSPACE/backups" ] || mkdir -p "$BASE" || die "cannot create $BASE"
+    echo "workspace: $WORKSPACE"
+    for d in backups exports projects logs; do
+        printf '  %-9s %s\n' "$d" "$WORKSPACE/$d"
+    done
+    if [ "$SHARE_MOUNTED" -eq 1 ]; then
+        echo "host share: /mnt/host (9p, rw)"
+    else
+        echo "host share: not mounted; using persistent /root/.rezz"
+    fi
+}
+
+manifest() {
+    echo "# RezzOS-Workbench manifest"
+    echo "# generated: $(date 2>/dev/null || echo unknown)"
+    echo "kernel: $(uname -r 2>/dev/null || echo unknown)"
+    echo "arch: $(uname -m 2>/dev/null || echo unknown)"
+    echo "--- apk world ---"
+    if [ -r /etc/apk/world ]; then cat /etc/apk/world; else echo "(no apk world)"; fi
+    echo "--- toolchain versions ---"
+    for c in gcc g++ make cmake git gdb hx python3 pip3 node npm rustc cargo go; do
+        command -v "$c" >/dev/null 2>&1 || continue
+        printf '%s: ' "$c"
+        "$c" --version 2>&1 | head -n 1
+    done
+}
+
+export_toolchain() {
+    name=${1:-"toolchain-$(date +%Y%m%d-%H%M%S)"}
+    case "$name" in ''|*[!A-Za-z0-9_.-]*) die "invalid export name: $name" ;; esac
+    mkdir -p /tmp/rezzbackup "$EXPORT_DIR" || die "cannot create export directory"
+    tmp="/tmp/rezzbackup/export.$$"
+    rm -rf "$tmp"
+    mkdir -p "$tmp" || die "cannot create temporary export directory"
+    trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+
+    manifest > "$tmp/manifest.txt"
+    if [ -r /etc/apk/world ]; then
+        cp /etc/apk/world "$tmp/world.packages"
+    else
+        : > "$tmp/world.packages"
+    fi
+
+    {
+        echo "# Toolchain versions"
+        for c in gcc g++ make cmake git gdb hx python3 pip3 node npm rustc cargo go; do
+            command -v "$c" >/dev/null 2>&1 || continue
+            printf '%s: ' "$c"
+            "$c" --version 2>&1 | head -n 1
+        done
+    } > "$tmp/versions.txt"
+
+    cat > "$tmp/reproduce.sh" <<'EOF'
+#!/bin/sh
+# Recreate this package set on a fresh RezzOS-Workbench guest.
+set -e
+HERE=$(cd "$(dirname "$0")" && pwd)
+apk update
+while IFS= read -r p; do
+    case "$p" in ''|\#*) continue ;; esac
+    apk add "$p"
+done < "$HERE/world.packages"
+EOF
+    chmod +x "$tmp/reproduce.sh"
+
+    cat > "$tmp/README.txt" <<EOF
+RezzOS-Workbench toolchain export: $name
+
+world.packages  APK world file (also usable as a rezzprofile profile)
+versions.txt    detected compiler/runtime versions
+manifest.txt    full package and toolchain manifest
+reproduce.sh    run apk update and install every package in world.packages
+
+Restore on a fresh guest:
+  tar -xzf $name.tar.gz
+  sh reproduce.sh
+EOF
+
+    out="$EXPORT_DIR/$name.tar.gz"
+    rm -f "$out"
+    tar -czf "$out" -C "$tmp" . || die "could not create export archive"
+    rm -rf "$tmp"
+    trap - EXIT HUP INT TERM
+    printf 'exported %s\nreproduce on a fresh guest with: tar -xzf %s && sh reproduce.sh\n' \
+        "$out" "$(basename "$out")"
+}
+
+create() {
+    name=${1:-"workbench-$(date +%Y%m%d-%H%M%S)"}
+    case "$name" in *[!A-Za-z0-9_.-]*) die "invalid backup name: $name" ;; esac
+    mkdir -p "$BASE" /tmp/rezzbackup
+    tmp=/tmp/rezzbackup/manifest.$$
+    trap 'rm -f "$tmp"' EXIT HUP INT TERM
+    manifest > "$tmp"
+    out="$BASE/$name.tar.gz"
+    rm -f "$out"
+    tar -czf "$out" -C / "$tmp" etc root 2>/dev/null || {
+        rm -f "$out"
+        tar -czf "$out" -C / "$tmp" etc root home 2>/dev/null || die "could not create archive"
+    }
+    cp "$tmp" "$BASE/$name.manifest"
+    printf 'created %s\nmanifest %s\n' "$out" "$BASE/$name.manifest"
+}
+
+list_backups() {
+    mkdir -p "$BASE"
+    found=0
+    for f in "$BASE"/*.tar.gz; do
+        [ -f "$f" ] || continue
+        found=1
+        printf '%s\t%s\n' "$(basename "$f")" "$(du -h "$f" 2>/dev/null | awk '{print $1}')"
+    done
+    [ "$found" -eq 1 ] || echo "no backups in $BASE"
+}
+
+restore() {
+    archive=$1
+    [ -f "$archive" ] || [ -f "$BASE/$archive" ] || die "archive not found: $archive"
+    [ -f "$archive" ] || archive="$BASE/$archive"
+    [ "$(id -u 2>/dev/null)" = 0 ] || die "restore requires root"
+    echo "Restoring $archive into / ... matching files will be replaced."
+    tar -xzf "$archive" -C / --no-same-owner 2>/dev/null || tar -xzf "$archive" -C / || die "restore failed"
+    echo "restore complete; reboot if system files were changed"
+}
+
+case "${1:-help}" in
+    init|workspace) init_workspace ;;
+    create) create "${2:-}" ;;
+    list) list_backups ;;
+    restore) [ $# -ge 2 ] || die "usage: rezzbackup restore ARCHIVE"; restore "$2" ;;
+    manifest) manifest ;;
+    export-toolchain|export) export_toolchain "${2:-}" ;;
+    help|-h|--help) usage ;;
+    *) die "unknown command: $1" ;;
+esac

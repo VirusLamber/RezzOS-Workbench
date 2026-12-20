@@ -1,0 +1,8 @@
+#!/bin/sh
+n=0
+until sv check /etc/runit/runsvdir/default/dbus >/dev/null 2>&1 || [ "$n" -ge 60 ]; do
+    sleep 0.5
+    n=$((n + 1))
+done
+[ "$n" -lt 60 ] || exit 1
+exec /usr/libexec/iwd

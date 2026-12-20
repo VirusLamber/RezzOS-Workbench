@@ -1,0 +1,998 @@
+#!/bin/sh
+
+BOLD=$(printf '\033[1m')
+DIM=$(printf '\033[2m')
+GREEN=$(printf '\033[1;32m')
+YELLOW=$(printf '\033[1;33m')
+RED=$(printf '\033[1;31m')
+CYAN=$(printf '\033[1;36m')
+MAGENTA=$(printf '\033[1;35m')
+NC=$(printf '\033[0m')
+
+catalog() {
+    cat <<'EOF'
+rezzhelp|Workbench / Development|directory of the built-in utilities (this page)
+rezzgrep|Workbench / Development|recursive grep that skips VCS and build junk
+rezztodo|Workbench / Development|scan sources for TODO/FIXME/HACK markers
+rezzserve|Workbench / Development|throwaway static HTTP server for a directory
+rezzwatch|Workbench / Development|re-run a command when files change
+rezzproject|Workbench / Development|project templates and build/test/run helper
+rezzmux|Workbench / Development|tmux development layout and session helper
+rezzmenu|Workbench / Development|keyboard menu for common workbench commands
+rezzrun|Workbench / Development|run a console utility in an rterm window
+rezzbench|Workbench / Development|workbench login banner (tools and share)
+rezzdesk|Workbench / Development|desktop companion: clock, task list, timezone
+rezzports|System info & diagnostics|listening sockets with the owning process
+rezzdoctor|System info & diagnostics|system health and persistence check
+rezzfetch|System info & diagnostics|system info fetch with a logo panel
+rezzsys|System info & diagnostics|compact dashboard: uptime, CPU, memory, disk, net
+rezznet|System info & diagnostics|network status, DNS, route, ping and HTTP checks
+rezzlog|System info & diagnostics|boot, kernel and runit log viewer
+rezzhw|System info & diagnostics|hardware diagnostics (cpu, mem, pci, net)
+rtop|System info & diagnostics|terminal system monitor
+rsv|Services|runit service manager (list, up, down, enable, log)
+rezzpkg|Packages|package index status and APK helper
+apk|Packages|Alpine package manager (add, del, update, search)
+rezzuser|System & setup|user accounts and passwords
+rezzkeymap|System & setup|keyboard layout (RU/EN) switcher
+rezzwifi|System & setup|Wi-Fi status, scan and connect
+rezzusb|System & setup|USB and removable disk manager
+rezzaudio|System & setup|audio volume control
+rezztz|System & setup|timezone viewer and setter
+font|System & setup|console font switcher
+swap|System & setup|swap file create / on / off / status
+rezzrecovery|System & setup|recovery shell and repair helper
+rezzbackup|System & setup|workspace dirs, backup/restore, toolchain export
+rezzsplash|System & setup|console boot logo and progress screen
+rezzprofile|System & setup|repeatable APK/toolchain profiles
+rezztool|System & setup|short alias for rezzprofile
+help|System & setup|alias for rezzhelp
+rezzconfig|System & setup|graphical control centre|desktop
+rezzinstall|System & setup|installer onto disk or SSD|desktop
+rezzabout|System & setup|version and project links|desktop
+rezzbrowser|System & setup|minimal web browser|desktop
+rezzedit|System & setup|code editor|desktop
+rezzview|System & setup|image and text viewer|desktop
+shutdown|Power|multi-purpose shutdown (-h, -r, -z, now)
+poweroff|Power|power the machine off cleanly
+reboot|Power|reboot the machine cleanly
+rezzlogout|Power|close the desktop session and return to the login screen
+suspend|Power|freeze the system until a key is pressed
+hibernate|Power|write memory to swap and power off
+EOF
+}
+
+render() {
+    awk -F'|' '
+        $2 != prev {
+            printf "\n%s%s%s\n", "\033[1;36m", $2, "\033[0m"
+            prev = $2
+        }
+        {
+            mark = ""
+            if ($4 == "desktop")
+                mark = " \033[2m(desktop only)\033[0m"
+            printf "  \033[1m%-13s\033[0m %s%s\n", $1, $3, mark
+        }
+    '
+}
+
+usage() {
+    printf '  %srezzhelp%s - directory of the built-in RezzOS utilities\n\n' "$BOLD" "$NC"
+    printf '  %susage%s\n' "$CYAN" "$NC"
+    printf '    rezzhelp                 list every utility by category\n'
+    printf '    rezzhelp <name>          full help for one utility\n'
+    printf '    rezzhelp -s <word>       search names and descriptions\n'
+    printf '    rezzhelp search <word>   same as -s\n'
+    printf '    rezzhelp -h              this text\n\n'
+    printf '  %sexamples%s\n' "$CYAN" "$NC"
+    printf '    rezzhelp\n'
+    printf '    rezzhelp rezzgrep\n'
+    printf '    rezzhelp -s port\n'
+}
+
+page() {
+    printf '  %s%s%s - %s\n\n' "$BOLD" "$1" "$NC" "$2"
+}
+
+detail() {
+    case "$1" in
+    rezzhelp)
+        page rezzhelp "directory of the built-in RezzOS utilities"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzhelp                 list every utility by category
+    rezzhelp <name>          full help for one utility
+    rezzhelp -s <word>       search names and descriptions
+    rezzhelp search <word>   same as -s
+    rezzhelp -h              this text
+
+  ${CYAN}notes${NC}
+    The reference is built into the script, so it works offline and on the
+    VGA console. An unknown name falls back to a substring search; a search
+    that finds nothing exits 1.
+
+  ${CYAN}examples${NC}
+    rezzhelp
+    rezzhelp rezzgrep
+    rezzhelp -s port
+EOF
+        ;;
+    rezzgrep)
+        page rezzgrep "recursive grep with sane ignore rules"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzgrep [options] <pattern> [path...]
+
+  ${CYAN}options${NC}
+    -i           ignore case
+    -F           treat the pattern as a fixed string
+    -w           match whole words only
+    -l           print file names only
+    -c           print a match count per file
+    -e <pat>     give the pattern explicitly (needed for a leading dash)
+    --hidden     do not skip dot files and dot directories
+    --no-ignore  do not skip .git, node_modules, build output
+    -h, --help   this text
+
+  ${CYAN}notes${NC}
+    Skipped by default: .git, node_modules, target, dist, build, __pycache__,
+    .cache, vendor, .venv, venv - plus every dot file and directory, and any
+    binary file. Output is path:line:match. Paths may contain spaces.
+    Short flags may be bundled (-il is -i -l), and options come before the
+    pattern: "rezzgrep needle . --hidden" reads --hidden as a path.
+
+  ${CYAN}exit status${NC}
+    0 found, 1 nothing found, 2 bad usage or a path that does not exist
+
+  ${CYAN}examples${NC}
+    rezzgrep TODO .
+    rezzgrep -il rezzconfig /etc
+    rezzgrep -w 'static inline' src
+EOF
+        ;;
+    rezztodo)
+        page rezztodo "find TODO/FIXME/HACK markers in a source tree"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezztodo [options] [path...]
+
+  ${CYAN}options${NC}
+    -t <TYPE[,TYPE]>  only these marker types (repeatable)
+    -i                case insensitive
+    -c, --count       summary only, no per-file listing
+    --no-ignore       do not skip .git, node_modules, build output
+    -h, --help        this text
+
+  ${CYAN}notes${NC}
+    Marker types: TODO, FIXME, HACK, XXX, BUG, NOTE. A marker only counts as a
+    whole word, so "TODOS" and "my_todo" are ignored. The same directories and
+    binary files as rezzgrep are skipped. Output is grouped per file:
+
+      ${BOLD}src/main.c${NC}
+        42  ${YELLOW}TODO${NC}   handle the short read
+
+  ${CYAN}examples${NC}
+    rezztodo .
+    rezztodo -t TODO,FIXME -c src
+    rezztodo -i /usr/bin
+EOF
+        ;;
+    rezzserve)
+        page rezzserve "throwaway static HTTP server for a directory"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzserve [options] [port] [dir]
+
+  ${CYAN}options${NC}
+    -p, --port N     port to listen on (default 8000)
+    -d, --dir DIR    directory to serve (default the current directory)
+    -b, --bind ADDR  address to bind (default 0.0.0.0)
+    -h, --help       this text
+
+  ${CYAN}notes${NC}
+    Runs busybox httpd in the foreground. If the port is taken, the next free
+    one within 20 is used and reported. Only port 2222 (ssh) is forwarded to
+    the host, so to open the page from the host side of a VM use an ssh
+    tunnel, which the banner prints for you. Ctrl+C stops the server.
+
+  ${CYAN}examples${NC}
+    rezzserve
+    rezzserve 9000
+    rezzserve -p 8080 -d /tmp/site
+    rezzserve -b 127.0.0.1 8080 .
+EOF
+        ;;
+    rezzwatch)
+        page rezzwatch "re-run a command when files in a directory change"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzwatch [options] [dir] -- <command> [args...]
+    rezzwatch [options] test|build|run [dir]
+    rezzwatch [options] make [make-args...]
+
+  ${CYAN}options${NC}
+    -i, --interval N  seconds between polls (default 1)
+    -d, --dir DIR     directory to watch (default the current directory)
+    --no-clear        do not clear the screen between runs
+    -h, --help        this text
+
+  ${CYAN}shortcuts${NC}
+    test, build, run  watch a rezzproject directory and run the matching
+                      rezzproject action (rezzproject test|build|run DIR)
+    make              watch the current tree and run make; extra arguments
+                      are passed to make
+
+  ${CYAN}notes${NC}
+    Polling, not inotify: it snapshots mtime and size of every file, so a
+    change is noticed within one interval. .git, node_modules, target, dist,
+    build and __pycache__ are ignored, as are *.swp, *~ and *.tmp. The command
+    runs once immediately, then again after each change. Each run prints a
+    separator with the time and the exit code (green for 0, red otherwise).
+    Ctrl+C exits with 130 and removes the temporary snapshot files.
+
+  ${CYAN}examples${NC}
+    rezzwatch -- make test
+    rezzwatch test .
+    rezzwatch build /root/src/demo
+    rezzwatch make clean all
+    rezzwatch -i 2 -d src -- gcc -Wall -o /tmp/a main.c
+    rezzwatch --no-clear -d /tmp/rw-test -- sh -c 'echo tick'
+EOF
+        ;;
+    rezzproject)
+        page rezzproject "project templates and build/test/run helper"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzproject new <c|cpp|rust|go|node|python> <directory>
+    rezzproject detect [directory]
+    rezzproject build [directory]
+    rezzproject test [directory]
+    rezzproject run [directory]
+
+  ${CYAN}notes${NC}
+    Creates small starter projects and chooses the native command from
+    CMakeLists.txt, Cargo.toml, go.mod, package.json or pyproject.toml.
+    It uses the toolchain already installed on the persistent disk.
+
+  ${CYAN}examples${NC}
+    rezzproject new rust ~/src/hello
+    rezzproject new cpp /mnt/host/demo
+    rezzproject build .
+EOF
+        ;;
+    rezzmux)
+        page rezzmux "tmux development layout"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzmux dev [directory]
+    rezzmux attach | list | kill [session] | reset
+
+  ${CYAN}notes${NC}
+    Creates a four-pane rezzdev session: an interactive shell, a system
+    dashboard, a log follower and a fourth free pane. The dashboard and logs
+    are started automatically. "rezzmux kill" closes a session (the development
+    one by default); "reset" is the same for the default session. The session
+    name can be changed with REZZMUX_SESSION.
+EOF
+        ;;
+    rezzmenu)
+        page rezzmenu "keyboard menu for common workbench commands"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzmenu
+
+  ${CYAN}notes${NC}
+    A VGA/SSH-safe menu for rezzsys, rezzdoctor, rezzfetch, rezzhelp,
+    rezzports, rezznet, services, installed packages and the backup manifest.
+    It uses only shell input and ANSI foreground colours. The root menu opens
+    it through rezzrun so the rterm window stays readable.
+EOF
+        ;;
+    rezzrun)
+        page rezzrun "run a console utility in an rterm window"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzrun TITLE COMMAND [ARG...]
+
+  ${CYAN}notes${NC}
+    JWM starts root-menu programs without a terminal, so a plain "rezzsys" or
+    "rezzhelp" exits at once and its output is lost. rezzrun opens rterm
+    around the command, sets the window title and prints "Press Enter to
+    close..." after the utility exits, keeping the output on screen. The root
+    menu uses it for Workbench menu, System dashboard, System fetch, Health
+    check and rezzhelp.
+
+  ${CYAN}examples${NC}
+    rezzrun "System dashboard" rezzsys
+    rezzrun "rezzhelp" rezzhelp
+EOF
+        ;;
+    rezzlogout)
+        page rezzlogout "close the desktop session and return to the login screen"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzlogout
+
+  ${CYAN}notes${NC}
+    Ends JWM and your GUI programs, then shows the graphical rezzlogin screen
+    on the same X display. Enter the root password to start a fresh desktop.
+    The login tray button and the root menu "Log out" entry run this. Xorg and
+    VT 7 stay up, so returning to the desktop takes a second or two.
+EOF
+        ;;
+    rezznet)
+        page rezznet "network status and connectivity diagnostics"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezznet status
+    rezznet dns [name]
+    rezznet route
+    rezznet ping [host]
+    rezznet http <url>
+    rezznet ssh [user@host] [port]
+    rezznet all
+
+  ${CYAN}notes${NC}
+    Reads the live interface, route and resolver state and uses busybox
+    nslookup, ping and wget for reachability checks. "rezznet ssh" without a
+    target shows the SSH server state, guest addresses, the host-side
+    connection command and the root authorized_keys count; with a target it
+    runs ssh -p PORT.
+EOF
+        ;;
+    rezzlog)
+        page rezzlog "boot, kernel and runit log viewer"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzlog
+    rezzlog boot
+    rezzlog service <name>
+    rezzlog follow
+    rezzlog dmesg
+
+  ${CYAN}notes${NC}
+    Reads /var/log/messages, runit service logs and dmesg. The follow mode
+    uses the messages file directly, so it remains useful without journald.
+EOF
+        ;;
+    rezzsplash)
+        page rezzsplash "console boot logo and progress screen"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzsplash start
+    rezzsplash step PERCENT "message"
+    rezzsplash done
+    rezzsplash clear
+
+  ${CYAN}notes${NC}
+    Called from /init on workbench images. On /dev/fb0 (bochs-drm KMS) the
+    helper /usr/bin/rezzfb draws /usr/share/rezzos/logo.png with a progress
+    bar and boot stage line; without a framebuffer it falls back to the
+    foreground 16-colour ANSI logo on /dev/tty1. Never writes to serial or
+    SSH. The finished splash stays visible until the desktop takes over VT 7;
+    tty1 getty waits for /run/rezzsplash.active to be released.
+EOF
+        ;;
+    rezzbackup)
+        page rezzbackup "persistent configuration backup and restore"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzbackup init
+    rezzbackup create [name]
+    rezzbackup list
+    rezzbackup restore <archive>
+    rezzbackup manifest
+    rezzbackup export-toolchain [name]
+
+  ${CYAN}notes${NC}
+    Workspace layout: .rezz/{backups,exports,projects,logs} on the 9p host
+    share, or /root/.rezz without it. "init" creates the directories; "create"
+    archives /etc, /root, /home and a package/toolchain manifest into
+    .rezz/backups; "export-toolchain" writes .rezz/exports/<name>.tar.gz with
+    world.packages, versions.txt, manifest.txt and reproduce.sh. Restore writes
+    into / and replaces matching files, so use it deliberately.
+EOF
+        ;;
+    rezzprofile|rezztool)
+        page "$1" "repeatable APK and toolchain profiles"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzprofile list
+    rezzprofile show <name>
+    rezzprofile install <name>
+    rezzprofile load <name>
+    rezzprofile remove <name>
+    rezzprofile save <name>
+    rezzprofile diff <name>
+
+  ${CYAN}notes${NC}
+    Built-in profiles include cpp, web, rust, go, python and full-dev.
+    Aliases: c-cpp=cpp, web-node=web, py=python, full=full-dev. "load" is an
+    alias for install. Profiles are plain package lists. Saved profiles live
+    under ~/.config/rezzos/profiles and can reproduce the current APK world.
+EOF
+        ;;
+    rezzpkg)
+        page rezzpkg "package index status and APK helper"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzpkg status
+    rezzpkg update
+    rezzpkg search <query>
+    rezzpkg info <package>
+    rezzpkg add <pkg...>
+    rezzpkg del <pkg...>
+    rezzpkg upgrade
+    rezzpkg installed [filter]
+    rezzpkg world
+    rezzpkg clean
+
+  ${CYAN}notes${NC}
+    Wraps apk and adds a compact index view: repositories from
+    /etc/apk/repositories, cached APKINDEX files with size and age, and the
+    count of explicitly installed packages in /etc/apk/world. Search output is
+    clipped to 80 columns. Run "rezzpkg update" after booting a fresh image.
+EOF
+        ;;
+    rezzports)
+        page rezzports "listening sockets with the owning process"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzports [options] [filter]
+
+  ${CYAN}options${NC}
+    -a, --all      every socket, including established connections
+    -l, --listen   listening sockets only (the default)
+    -h, --help     this text
+
+  ${CYAN}notes${NC}
+    Reads /proc/net/tcp, tcp6, udp and udp6 and matches each inode against
+    /proc/<pid>/fd to find the owning process. Addresses are decoded to
+    IPv4 dotted quads and bracketed IPv6; ports stay numeric. A socket with no
+    visible owner (kernel, another namespace) shows "-" for PID and PROCESS.
+    The optional filter is a port number or a case insensitive substring of a
+    process name.
+
+  ${CYAN}columns${NC}
+    PROTO  LOCAL  [REMOTE]  STATE  PID  PROCESS
+
+  ${CYAN}examples${NC}
+    rezzports
+    rezzports 22
+    rezzports sshd
+    rezzports -a
+EOF
+        ;;
+    rezzbench)
+        page rezzbench "workbench login banner"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzbench
+
+  ${CYAN}notes${NC}
+    Prints the workbench banner: one line per installed toolchain, the
+    /mnt/host share status, free space on the root filesystem and the ssh
+    connection hint. /etc/profile runs it at login, so a bare "rezzbench"
+    shows it again. Only tools that are actually installed are listed.
+EOF
+        ;;
+    rezzdesk)
+        page rezzdesk "desktop companion: clock, task list, timezone"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzdesk                what the desktop is showing (clock, session, windows)
+    rezzdesk clock          print the current clock line
+    rezzdesk tasks          open windows + processes (task manager)
+    rezzdesk procs          top processes: state, %-CPU, rss, command
+    rezzdesk tz             show the timezone the clock uses
+    rezzdesk tz <ZONE>      set the timezone, e.g. Europe/Moscow
+
+  ${CYAN}notes${NC}
+    The workbench desktop is JWM with a solid background (#1e1e1e) and a
+    bottom panel holding three power buttons (shutdown, reboot, login) on the
+    left, a task list of the open windows and a clock on the right. There is
+    no file explorer, no wallpaper and no launcher.
+    rezzdesk is the terminal side of it. The window list needs python3
+    (apk add python3); without it the task view falls back to the process
+    table. The clock follows /etc/timezone, which "rezzdesk tz ZONE" writes
+    together with /etc/localtime (needs tzdata: apk add tzdata).
+
+  ${CYAN}examples${NC}
+    rezzdesk
+    rezzdesk tz Asia/Almaty
+    rezzdesk tasks
+EOF
+        ;;
+    rezzdoctor)
+        page rezzdoctor "system health and persistence check"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzdoctor [--fix] [--json] [--verbose]
+
+  ${CYAN}options${NC}
+    --fix       apply safe repairs before reporting: mount the host share,
+                start stopped runit services, run apk update when the index is
+                missing, create a missing user home from /etc/skel
+    --json      print machine readable JSON (ok/warnings/failures, checks, fixes)
+    --verbose   include environment details, tool versions and passing notes
+
+  ${CYAN}notes${NC}
+    Walks the parts that break quietly: persistent storage, the host share,
+    the toolchain, the workbench tools, runit services, package indexes,
+    memory, swap and the network. Every line is ok, warn or fail, and the run
+    ends with a count. Exit status is 1 when anything failed.
+
+    The checks adapt to the image: on the workbench the root filesystem is a
+    real ext4 disk, so the "everything is RAM" wording is dropped and the
+    disk, share and toolchain checks are the load bearing ones. On a desktop
+    or installed RezzOS the /mnt/disk checks run as before.
+
+  ${CYAN}examples${NC}
+    rezzdoctor
+    rezzdoctor --verbose
+    rezzdoctor --json
+    rezzdoctor --fix
+EOF
+        ;;
+    rezzfetch)
+        page rezzfetch "system info fetch with a logo panel"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzfetch [options]
+    fetch [options]
+
+  ${CYAN}options${NC}
+    --logo FILE   use a specific logo file
+    --width N     logo panel width
+    --max-len N   truncate long values
+    --show a,b    only these rows
+    --hide a,b    drop these rows
+    --keys        list the available row keys
+    --no-color    plain output
+
+  ${CYAN}notes${NC}
+    The default logo is /usr/share/rezzfetch/logo, a per-user logo in
+    ~/.config/rezzfetch/logo wins, and --logo overrides both.
+EOF
+        ;;
+    rezzsys)
+        page rezzsys "compact system dashboard"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzsys                 print one snapshot
+    rezzsys -w [SECONDS]    refresh every SECONDS (default 2), Ctrl+C stops
+    rezzsys --no-color      plain text, no ANSI colours
+    rezzsys -h              this text
+
+  ${CYAN}notes${NC}
+    Reads /proc, df, ip and ps directly; no packages, no curses and no
+    Python needed. Shows host/kernel, uptime, load, CPU model, memory,
+    swap, root filesystem, the /mnt/host share, network, enabled services
+    and the top five processes by RSS. Stays within 80 columns and uses
+    only 16-colour foreground codes, so it works on the VGA console, in
+    rterm and over ssh. In watch mode the screen is cleared before each
+    refresh.
+
+  ${CYAN}examples${NC}
+    rezzsys
+    rezzsys -w
+    rezzsys -w 5 --no-color
+EOF
+        ;;
+    rezzhw)
+        page rezzhw "hardware diagnostics"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzhw [all|cpu|mem|pci|usb|net|disk|temp]
+
+  ${CYAN}notes${NC}
+    Prints what the kernel knows about the machine: processor, memory, PCI and
+    USB devices, network interfaces, block devices and sensors. With no
+    argument it prints the summary.
+EOF
+        ;;
+    rsv)
+        page rsv "runit service manager"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rsv list                     enabled services and their state
+    rsv available                every service defined in /etc/sv
+    rsv status <name>            state of one service
+    rsv up <name>                start
+    rsv down <name>              stop
+    rsv restart <name>           restart
+    rsv log <name>               tail the service log
+    rsv enable <name>            start at boot
+    rsv disable <name>           do not start at boot
+    rsv create <name> "command"  define a new service in /etc/sv
+
+  ${CYAN}notes${NC}
+    Services are supervised by runsvdir; the enabled set lives in
+    /etc/runit/runsvdir/default as symlinks into /etc/sv.
+EOF
+        ;;
+    apk)
+        page apk "Alpine package manager"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    apk update                   refresh the indexes
+    apk add <package>            install (adds dependencies)
+    apk del <package>            remove
+    apk search <query>           search the indexes
+    apk info <package>           package details
+    apk list --installed         what is installed
+
+  ${CYAN}notes${NC}
+    In the workbench everything apk installs lands on the persistent ext4
+    root and survives a reboot. Run "apk update" first if the index cache is
+    empty.
+EOF
+        ;;
+    rezzuser)
+        page rezzuser "user accounts and passwords"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzuser list
+    rezzuser add <name>
+    rezzuser del <name>
+    rezzuser passwd <name>
+    rezzuser lock <name>
+    rezzuser groups <name>
+
+  ${CYAN}notes${NC}
+    Creates the home directory from /etc/skel and keeps /etc/passwd,
+    /etc/shadow and /etc/group consistent.
+EOF
+        ;;
+    rezzkeymap)
+        page rezzkeymap "keyboard layout (RU/EN) switcher"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzkeymap current
+    rezzkeymap set ru|us
+    rezzkeymap toggle
+
+  ${CYAN}notes${NC}
+    Sets the console keymap and remembers the choice, so it comes back after
+    a reboot.
+EOF
+        ;;
+    rezzwifi)
+        page rezzwifi "Wi-Fi status, scan and connect"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzwifi status
+    rezzwifi scan
+    rezzwifi connect <ssid> [password]
+    rezzwifi saved
+
+  ${CYAN}notes${NC}
+    Talks to iwd. Saved networks reconnect automatically at boot.
+EOF
+        ;;
+    rezzusb)
+        page rezzusb "USB and removable disk manager"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzusb list
+    rezzusb mount <device>
+    rezzusb umount <device>
+    rezzusb eject <device>
+    rezzusb fsck <device>
+    rezzusb format <device> <fstype>
+
+  ${CYAN}notes${NC}
+    "format" destroys the contents of the device it is given.
+EOF
+        ;;
+    rezzaudio)
+        page rezzaudio "audio volume control"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzaudio status
+    rezzaudio list
+    rezzaudio set <0-100>
+    rezzaudio mute | unmute | toggle
+    rezzaudio test
+EOF
+        ;;
+    rezztz)
+        page rezztz "timezone viewer and setter"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezztz list [region]
+    rezztz set <zone>
+    rezztz current
+
+  ${CYAN}examples${NC}
+    rezztz list Europe
+    rezztz set Europe/Moscow
+EOF
+        ;;
+    font)
+        page font "console font switcher"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    font list
+    font set <name>
+    font current
+
+  ${CYAN}examples${NC}
+    font set TER16x32
+    font set SUN12x22
+EOF
+        ;;
+    swap)
+        page swap "swap file management"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    swap create [size]
+    swap on
+    swap off
+    swap status
+
+  ${CYAN}notes${NC}
+    The swap file belongs on real storage. On the workbench that is the ext4
+    root; on the desktop image it is /mnt/disk. A swap file inside a RAM
+    filesystem costs the memory it is supposed to free.
+EOF
+        ;;
+    rezzrecovery)
+        page rezzrecovery "recovery shell and repair helper"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzrecovery
+
+  ${CYAN}notes${NC}
+    Checks the root filesystem, offers a shell on the broken system and can
+    reboot afterwards. Useful when a boot fails before login.
+EOF
+        ;;
+    help)
+        page help "alias for rezzhelp"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    help [name]
+
+  ${CYAN}notes${NC}
+    Older releases shipped a hand written "help" screen that listed tools the
+    image no longer has. It now hands over to rezzhelp, so "help" and
+    "rezzhelp" print the same, current reference.
+EOF
+        ;;
+    rezzconfig)
+        page rezzconfig "graphical control centre"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzconfig
+    config
+
+  ${CYAN}notes${NC}
+    ${DIM}Desktop profile only - not part of the workbench image.${NC}
+    GTK3 control centre for network, display, keyboard, users, timezone and
+    services. On the workbench the same settings are the command line tools:
+    rezzwifi, rezzkeymap, rezzuser, rezztz, rsv.
+EOF
+        ;;
+    rezzinstall)
+        page rezzinstall "installer onto disk or SSD"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzinstall
+
+  ${CYAN}notes${NC}
+    ${DIM}Desktop profile only - not part of the workbench image.${NC}
+    Interactive GTK3 installer that partitions a disk, copies the system and
+    sets up the bootloader. The workbench image boots its root filesystem
+    directly from disk.qcow2 and needs no installer.
+EOF
+        ;;
+    rezzabout)
+        page rezzabout "version and project links"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzabout
+
+  ${CYAN}notes${NC}
+    ${DIM}Desktop profile only - not part of the workbench image.${NC}
+    Shows the RezzOS version and the upstream links.
+EOF
+        ;;
+    rezzbrowser)
+        page rezzbrowser "minimal web browser"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzbrowser [url]
+
+  ${CYAN}notes${NC}
+    ${DIM}Desktop profile only - not part of the workbench image.${NC}
+    Minimal window with a URL bar. On the workbench there is no browser
+    stack; use wget to fetch a page.
+EOF
+        ;;
+    rezzedit)
+        page rezzedit "code editor"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzedit [file...]
+
+  ${CYAN}notes${NC}
+    ${DIM}Desktop profile only - not part of the workbench image.${NC}
+    Graphical editor. On the workbench use hx (helix) or vi.
+EOF
+        ;;
+    rezzview)
+        page rezzview "image and text viewer"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rezzview <file>
+
+  ${CYAN}notes${NC}
+    ${DIM}Desktop profile only - the workbench image has no X server.${NC}
+    Opens an image or a text file in a window.
+EOF
+        ;;
+    rtop)
+        page rtop "terminal system monitor"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    rtop
+
+  ${CYAN}notes${NC}
+    Interactive process and load view. It is built into the workbench image
+    too; on a display-less shell use "rezzdesk procs" or "top".
+EOF
+        ;;
+    shutdown)
+        page shutdown "multi-purpose shutdown"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    shutdown [-h|-r|-z|-s] [now|+minutes|HH:MM]
+
+  ${CYAN}options${NC}
+    -h   halt
+    -r   reboot
+    -z   hibernate
+    -s   suspend
+
+  ${CYAN}examples${NC}
+    shutdown -r now
+    shutdown -h +5
+EOF
+        ;;
+    poweroff)
+        page poweroff "power the machine off cleanly"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    poweroff
+
+  ${CYAN}notes${NC}
+    Stops the services and unmounts the filesystems before asking the kernel
+    to power off. halt is an alias. On the workbench the host side can also
+    run ./start-workbench.sh --stop.
+EOF
+        ;;
+    reboot)
+        page reboot "reboot the machine cleanly"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    reboot
+
+  ${CYAN}notes${NC}
+    Everything on the persistent root survives: packages, /etc changes, your
+    files. A workbench reboot takes a few seconds and comes back to the boot
+    splash and desktop; SSH stays on port 2222.
+EOF
+        ;;
+    suspend)
+        page suspend "freeze the system until a key is pressed"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    suspend
+
+  ${CYAN}notes${NC}
+    Freezes processes and waits for Enter on the console. It is not a
+    firmware sleep, so nothing is powered down.
+EOF
+        ;;
+    hibernate)
+        page hibernate "write memory to swap and power off"
+        cat <<EOF
+  ${CYAN}usage${NC}
+    hibernate
+
+  ${CYAN}notes${NC}
+    Needs a swap file on real storage - see "swap create" and "swap status".
+    Without swap it refuses rather than pretending.
+EOF
+        ;;
+    *)
+        return 1
+        ;;
+    esac
+    return 0
+}
+
+known() {
+    catalog | grep -q "^$1|"
+}
+
+show() {
+    detail "$1"
+    printf '\n'
+    if ! command -v "$1" >/dev/null 2>&1; then
+        printf '  %snot installed on this system%s\n' "$YELLOW" "$NC"
+    fi
+}
+
+search() {
+    q=$1
+    hits=$(catalog | grep -i -e "$q")
+    if [ -z "$hits" ]; then
+        printf 'rezzhelp: nothing matches "%s"\n' "$q" >&2
+        return 1
+    fi
+    printf '%smatches for "%s":%s\n' "$BOLD" "$q" "$NC"
+    printf '%s\n' "$hits" | render
+    return 0
+}
+
+list_all() {
+    printf '%sRezzOS built-in utilities%s\n' "$BOLD" "$NC"
+    printf '%srezzhelp <name> for details, rezzhelp -s <word> to search.%s\n' "$DIM" "$NC"
+    catalog | render
+    printf '\n%s(desktop only) = GUI utility shipped in the desktop profile.%s\n' "$DIM" "$NC"
+}
+
+
+if [ $# -eq 0 ]; then
+    list_all
+    exit 0
+fi
+
+case "$1" in
+    -h|--help)
+        usage
+        exit 0
+        ;;
+    -s|--search)
+        if [ $# -lt 2 ]; then
+            printf 'rezzhelp: -s needs a search word\n' >&2
+            exit 2
+        fi
+        search "$2"
+        exit $?
+        ;;
+    search)
+        if [ $# -lt 2 ]; then
+            printf 'rezzhelp: search needs a word\n' >&2
+            exit 2
+        fi
+        search "$2"
+        exit $?
+        ;;
+    -*)
+        printf 'rezzhelp: unknown option %s\n' "$1" >&2
+        usage >&2
+        exit 2
+        ;;
+esac
+
+NAME=$1
+
+if known "$NAME"; then
+    show "$NAME"
+    exit 0
+fi
+
+hits=$(catalog | grep -i -e "$NAME")
+if [ -n "$hits" ]; then
+    printf 'rezzhelp: no utility named "%s", closest matches:\n' "$NAME"
+    printf '%s\n' "$hits" | render
+    exit 0
+fi
+
+printf 'rezzhelp: no such utility: %s\n' "$NAME" >&2
+printf 'Run rezzhelp for the full list.\n' >&2
+exit 1

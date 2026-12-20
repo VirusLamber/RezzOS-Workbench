@@ -1,0 +1,36 @@
+#!/bin/sh
+
+set -u
+
+run_item() {
+    case "$1" in
+    1) rezzsys ;;
+    2) rezzdoctor ;;
+    3) rezzfetch ;;
+    4) rezzhelp ;;
+    5) rezzports ;;
+    6) rezznet all ;;
+    7) rsv list ;;
+    8) apk list --installed ;;
+    9) rezzbackup manifest ;;
+    0) return 99 ;;
+    *) echo 'unknown selection' ;;
+    esac
+}
+
+while :; do
+    printf '\033[H\033[2J'
+    printf '\033[1;36mRezzOS Workbench menu\033[0m\n\n'
+    printf '  1  system dashboard       6  network diagnostics\n'
+    printf '  2  health check            7  services\n'
+    printf '  3  system fetch            8  installed packages\n'
+    printf '  4  utility reference       9  backup manifest\n'
+    printf '  5  listening ports         0  exit\n\n'
+    printf 'select: '
+    IFS= read -r choice || exit 0
+    run_item "$choice"
+    rc=$?
+    [ "$rc" -eq 99 ] && exit 0
+    printf '\npress Enter to return to the menu...'
+    IFS= read -r _ || exit 0
+done

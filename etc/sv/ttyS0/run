@@ -1,0 +1,9 @@
+#!/bin/sh
+grep -q '^ttyS0' /proc/consoles 2>/dev/null || exec sleep 86400
+
+export TERM=vt100
+export PATH=/sbin:/bin:/usr/bin:/usr/sbin
+export HOME=/root
+cd /root
+
+exec /sbin/getty -L ttyS0 115200 vt100

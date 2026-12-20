@@ -1,0 +1,41 @@
+#!/bin/sh
+
+set -u
+
+if [ ! -x /usr/bin/rezzlogin ]; then
+    sv down gui >/dev/null 2>&1 || true
+    pkill -TERM -x Xorg >/dev/null 2>&1 || true
+    chvt 1 >/dev/null 2>&1 || true
+    exit 0
+fi
+
+for p in /proc/[0-9]*; do
+    pid=${p#/proc/}
+    [ "$pid" = "$$" ] && continue
+    [ "$pid" = "${PPID:-0}" ] && continue
+    [ -r "$p/environ" ] || continue
+    tr '\0' '\n' < "$p/environ" 2>/dev/null | grep -qx 'DISPLAY=:0' || continue
+    comm=$(cat "$p/comm" 2>/dev/null || true)
+    case "$comm" in
+        Xorg|xinit|startx|jwm|rezzlogin|rezzlogout) continue ;;
+    esac
+    cmdline=$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null || true)
+    case "$cmdline" in
+        *xinitrc*) continue ;;
+    esac
+    kill -TERM "$pid" 2>/dev/null || true
+done
+
+mkdir -p /run
+: > /run/rezz-login.request
+chmod 644 /run/rezz-login.request
+
+if command -v jwm >/dev/null 2>&1; then
+    jwm -exit >/dev/null 2>&1 || true
+else
+    /usr/bin/jwm -exit >/dev/null 2>&1 || true
+fi
+
+sleep 0.3
+pkill -TERM -x jwm >/dev/null 2>&1 || true
+exit 0
