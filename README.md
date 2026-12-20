@@ -13,6 +13,28 @@
   <img src="images/ss.png" alt="RezzOS Workbench desktop" width="720">
 </p>
 
+## Quick start
+
+```sh
+git clone https://github.com/VirusLamber/RezzOS-Workbench && cd RezzOS-Workbench
+./start-workbench.sh --daemon     # boots the VM, VNC on :5901
+```
+
+Open `http://localhost:6080/vnc.html` (or any VNC client on `127.0.0.1:5901`),
+log in as `user` / `rezzos` — you get a persistent Linux desktop with a full
+toolchain. SSH: `ssh -p 2222 user@localhost`.
+
+Prebuilt images are on the
+[Releases](https://github.com/VirusLamber/RezzOS-Workbench/releases) page —
+download the archive, unpack, run `./start-workbench.sh`. No compilation
+needed. Building from source: `./build.sh --workbench` (Alpine/Docker, see
+`Dockerfile` and `docs/BUILD_GUIDE.md`).
+
+VS Code Remote-SSH works out of the box: connect to `localhost:2222`
+(`user`/`rezzos`). Details in `docs/`.
+
+---
+
 A minimalist, persistent **programming workstation** forked from
 [Rezzev/RezzOS](https://github.com/Rezzev/RezzOS). Same Linux 6.6.40 kernel,
 BusyBox, musl, runit and apk base — with a `--workbench` build profile that

@@ -348,7 +348,7 @@ if [ -f sbin/apk.static ]; then
     if [ "$WORKBENCH" = 1 ]; then
         log "Installing workbench toolchain + minimal X desktop"
         rm -f "$ROOTFS_DIR/usr/bin/ssh"
-        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X http://dl-cdn.alpinelinux.org/alpine/v3.20/main -X http://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add gcc musl-dev zlib-dev make cmake git gdb strace openssh helix xorg-server jwm xinit xauth setxkbmap xf86-video-vesa font-dejavu udev xf86-input-libinput libx11-dev libxft-dev libxcomposite-dev
+        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X http://dl-cdn.alpinelinux.org/alpine/v3.20/main -X http://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add gcc musl-dev zlib-dev make cmake git gdb strace openssh helix xorg-server jwm xinit xauth setxkbmap xf86-video-vesa font-dejavu udev xf86-input-libinput libx11-dev libxft-dev libxcomposite-dev tar libc6-compat libstdc++
         : > "$ROOTFS_DIR/etc/workbench"
     else
         fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X http://dl-cdn.alpinelinux.org/alpine/v3.20/main -X http://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add feh scrot zenity helix rofi zenity menu-cache gvfs mesa-dri-gallium gtk+3.0 gcc
