@@ -28,7 +28,9 @@ if command -v setxkbmap >/dev/null 2>&1; then
     fi
 fi
 
-if [ -x /usr/bin/rcomp ]; then
+if [ -x /usr/bin/picom ]; then
+    picom &
+elif [ -x /usr/bin/rcomp ]; then
     rcomp &
 fi
 
