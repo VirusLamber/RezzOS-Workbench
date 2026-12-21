@@ -36,6 +36,10 @@
 #define COL_TXT      "#7cc7a2"
 #define COL_EXE      "#b48ce8"
 #define COL_ARC      "#e58f6e"
+#define COL_PKG      "#6fb3d8"
+#define COL_FONT     "#d8b45c"
+#define COL_DISK     "#9aa3b5"
+#define COL_KEY      "#c9a0dc"
 
 #define ROWH  28
 #define TBH   40
@@ -63,7 +67,8 @@ static XftDraw *draw;
 static GC gc;
 static XftFont *f_tb, *f_list, *f_small, *f_mono, *f_big;
 static XftColor c_bg, c_panel, c_raised, c_hover, c_border, c_fg, c_dim,
-                c_accent, c_accent_d, c_error, c_dir, c_txt, c_exe, c_arc;
+                c_accent, c_accent_d, c_error, c_dir, c_txt, c_exe, c_arc,
+                c_pkg, c_font, c_disk, c_key;
 
 static Ent *ents;
 static int nents, capents;
@@ -680,6 +685,16 @@ static int icon_kind(const Ent *e) {
             !strcasecmp(ext, ".flac") || !strcasecmp(ext, ".m4a") || !strcasecmp(ext, ".opus")) return 6;
         if (!strcasecmp(ext, ".mp4") || !strcasecmp(ext, ".mkv") || !strcasecmp(ext, ".avi") ||
             !strcasecmp(ext, ".webm") || !strcasecmp(ext, ".mov") || !strcasecmp(ext, ".m4v")) return 7;
+        if (!strcasecmp(ext, ".pdf")) return 8;
+        if (!strcasecmp(ext, ".apk") || !strcasecmp(ext, ".deb") || !strcasecmp(ext, ".rpm") ||
+            !strcasecmp(ext, ".pkg.tar.xz") || !strcasecmp(ext, ".apk.tar.gz")) return 9;
+        if (!strcasecmp(ext, ".ttf") || !strcasecmp(ext, ".otf") || !strcasecmp(ext, ".woff") ||
+            !strcasecmp(ext, ".woff2") || !strcasecmp(ext, ".pcf") || !strcasecmp(ext, ".pcf.gz")) return 10;
+        if (!strcasecmp(ext, ".img") || !strcasecmp(ext, ".vmdk") || !strcasecmp(ext, ".vdi") ||
+            !strcasecmp(ext, ".raw") || !strcasecmp(ext, ".vhd") || !strcasecmp(ext, ".vhdx")) return 11;
+        if (!strcasecmp(ext, ".pem") || !strcasecmp(ext, ".key") || !strcasecmp(ext, ".crt") ||
+            !strcasecmp(ext, ".cer") || !strcasecmp(ext, ".p12") || !strcasecmp(ext, ".pfx") ||
+            !strcasecmp(ext, ".asc")) return 12;
         if (!strcasecmp(ext, ".sh") || !strcasecmp(ext, ".c") || !strcasecmp(ext, ".h") ||
             !strcasecmp(ext, ".py") || !strcasecmp(ext, ".rs") || !strcasecmp(ext, ".go") ||
             !strcasecmp(ext, ".js") || !strcasecmp(ext, ".conf") || !strcasecmp(ext, ".cfg") ||
@@ -692,13 +707,15 @@ static int icon_kind(const Ent *e) {
     return -1;
 }
 
-static Pixmap icons[8];
-static XftColor *icon_bg[8];
-static const char *icon_names[8] = {"dir", "text", "image", "archive", "exec", "link", "audio", "video"};
+static Pixmap icons[13];
+static XftColor *icon_bg[13];
+static const char *icon_names[13] = {"dir", "text", "image", "archive", "exec", "link", "audio", "video", "pdf", "pkg", "font", "disk", "key"};
 static void load_icons(void) {
     icon_bg[0] = &c_dir; icon_bg[1] = &c_txt; icon_bg[2] = &c_arc; icon_bg[3] = &c_arc;
     icon_bg[4] = &c_exe; icon_bg[5] = &c_dim; icon_bg[6] = &c_dim; icon_bg[7] = &c_dim;
-    for (int i = 0; i < 8; i++) {
+    icon_bg[8] = &c_error; icon_bg[9] = &c_pkg; icon_bg[10] = &c_font;
+    icon_bg[11] = &c_disk; icon_bg[12] = &c_key;
+    for (int i = 0; i < 13; i++) {
         char path[256]; unsigned int w, h; int x, y; unsigned char *data = NULL;
         snprintf(path, sizeof path, "/usr/share/icons/rezzos/%s.xbm", icon_names[i]);
         if (XReadBitmapFileData(path, &w, &h, &data, &x, &y) == BitmapSuccess && data) {
@@ -1206,6 +1223,10 @@ int main(int argc, char **argv) {
     alloc_color(&c_txt, COL_TXT);
     alloc_color(&c_exe, COL_EXE);
     alloc_color(&c_arc, COL_ARC);
+    alloc_color(&c_pkg, COL_PKG);
+    alloc_color(&c_font, COL_FONT);
+    alloc_color(&c_disk, COL_DISK);
+    alloc_color(&c_key, COL_KEY);
 
     set_status("%s", "rfiles - file manager");
     load_dir();
