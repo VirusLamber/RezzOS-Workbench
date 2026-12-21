@@ -93,6 +93,9 @@ static int input_rename_idx;
 static int mode_confirm;
 static char confirm_path[PATH_MAX];
 static int confirm_is_dir;
+
+static int search_on;
+static char flt_buf[128];
 static int confirm_yes;
 
 static long intro_t0;       /* dir-load row intro animation */
@@ -134,6 +137,37 @@ static long now_ms(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
+}
+
+static int load_dir(void);
+
+static int name_matches(const char *n) {
+    if (!flt_buf[0]) return 1;
+    const char *h = n;
+    size_t nl = strlen(flt_buf);
+    for (; *h; h++) {
+        size_t i = 0;
+        while (i < nl && h[i] && (h[i] == flt_buf[i] ||
+               (h[i] >= 'A' && h[i] <= 'Z' ? h[i] + 32 : h[i]) ==
+               (flt_buf[i] >= 'A' && flt_buf[i] <= 'Z' ? flt_buf[i] + 32 : flt_buf[i]))) i++;
+        if (i == nl) return 1;
+    }
+    return 0;
+}
+
+static void apply_search(void) {
+    load_dir();
+    if (!flt_buf[0]) { sel = nents > 0 ? 0 : -1; scroll = 0; return; }
+    int w = 0;
+    for (int i = 0; i < nents; i++) {
+        if (!strcmp(ents[i].name, "..") || name_matches(ents[i].name)) {
+            if (w != i) ents[w] = ents[i];
+            w++;
+        } else free(ents[i].name);
+    }
+    nents = w;
+    sel = nents > 0 ? 0 : -1;
+    scroll = 0;
 }
 
 static void set_status(const char *fmt, ...) {
@@ -834,6 +868,7 @@ static void draw_overlay(void) {
     rrect(bx, by, bw, bh, 10, &c_panel);
     frame(bx, by, bw, bh, &c_border);
 
+
     if (mode_input) {
         draw_text(f_tb, &c_fg, bx + 24, by + 36, input_title);
         int fy = by + 60, fh = 32;
@@ -1003,6 +1038,10 @@ static void render(void) {
     XDrawLine(dpy, dbuf, gc, 0, height - SBH, width, height - SBH);
 
     char sbuf[600];
+    if (search_on) {
+        snprintf(sbuf, sizeof sbuf, "search: %s_", flt_buf);
+        draw_text(f_small, &c_accent, PAD, height - 8, sbuf);
+    }
     if (child_pid > 0) {
         static const char spin[] = "|/-\\";
         snprintf(sbuf, sizeof sbuf, "%c  %s", spin[(now_ms() / 120) & 3], status_msg);
@@ -1026,6 +1065,27 @@ static void handle_key(XKeyEvent *ev) {
     char buf[64];
     KeySym ks;
     int n = XLookupString(ev, buf, sizeof buf, &ks, NULL);
+
+
+    if (search_on) {
+        if (ks == XK_Escape) { search_on = 0; flt_buf[0] = 0; apply_search(); mark_dirty(); return; }
+        if (ks == XK_Return || ks == XK_KP_Enter) { search_on = 0; mark_dirty(); return; }
+        if (ks == XK_BackSpace) {
+            size_t l = strlen(flt_buf);
+            if (l) flt_buf[l - 1] = 0;
+            apply_search(); mark_dirty(); return;
+        }
+        for (int i = 0; i < n; i++) {
+            unsigned char c = (unsigned char)buf[i];
+            if ((c >= 32 && c < 127) || c >= 128) {
+                size_t l = strlen(flt_buf);
+                if (l < sizeof flt_buf - 1) { flt_buf[l] = (char)c; flt_buf[l + 1] = 0; }
+            }
+        }
+        apply_search();
+        mark_dirty();
+        return;
+    }
 
     if (mode_input) {
         if (ks == XK_Escape) { mode_input = 0; input_buf[0] = 0; input_len = 0; mark_dirty(); return; }
@@ -1064,6 +1124,8 @@ static void handle_key(XKeyEvent *ev) {
     }
 
     switch (ks) {
+    case XK_slash:
+        search_on = 1; search_buf[0] = 0; mark_dirty(); break;
     case XK_Down: case XK_j:
         if (sel < nents - 1) { sel++; ensure_visible(); }
         break;
