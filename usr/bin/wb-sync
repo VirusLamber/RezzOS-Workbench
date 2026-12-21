@@ -1,0 +1,47 @@
+#!/bin/sh
+set -u
+
+SRC="${WB_SYNC_SRC:-/mnt/host}"
+[ -d "$SRC/etc" ] || { echo "wb-sync: $SRC does not look like the repo" >&2; exit 1; }
+
+sync_path() {
+    src="$1"; dst="$2"
+    [ -e "$src" ] || return 0
+    mkdir -p "$(dirname "$dst")"
+    cp -a "$src" "$dst" 2>/dev/null || echo "  ! $src"
+}
+
+echo "wb-sync: $SRC -> /"
+for f in etc init; do
+    [ -e "$SRC/$f" ] || continue
+    cp -a "$SRC/$f" "/" 2>/dev/null || echo "  ! $f"
+done
+
+for f in "$SRC"/usr/bin/*; do
+    b=$(basename "$f")
+    case "$b" in
+        rezz*|rfiles|rterm|rcomp|system-*|swap|rsv|fetch|font|help|*.sh|autologin|mcookie|poweroff|reboot|halt|hibernate|suspend|shutdown|systemctl)
+            cp -a "$f" "/usr/bin/$b" 2>/dev/null || echo "  ! usr/bin/$b" ;;
+    esac
+done
+
+[ -d "$SRC/root" ] && cp -a "$SRC/root/." /root/ 2>/dev/null
+[ -d "$SRC/usr/share" ] && cp -a "$SRC/usr/share/." /usr/share/ 2>/dev/null
+
+if [ "${1:-}" = "--build" ] || [ "${WB_SYNC_BUILD:-0}" = 1 ]; then
+    echo "wb-sync: rebuilding X11 tools"
+    for t in rfiles rterm rcomp rezzlogin; do
+        [ -f "$SRC/src/$t.c" ] || continue
+        cflags=$(pkg-config --cflags --libs x11 xft 2>/dev/null)
+        case "$t" in
+            rcomp) cflags="-lX11 -lXcomposite -lXdamage -lXfixes -lXrender -lm" ;;
+        esac
+        if gcc -O2 -s "$SRC/src/$t.c" -o "/usr/bin/$t" $cflags 2>/tmp/wb-sync-err; then
+            chmod +x "/usr/bin/$t"; echo "  built $t"
+        else
+            echo "  ! build $t failed:"; head -5 /tmp/wb-sync-err
+        fi
+    done
+fi
+
+echo "wb-sync: done (restart apps or JWM to pick up changes)"

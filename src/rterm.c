@@ -891,6 +891,12 @@ int main(int argc, char **argv) {
     a_paste = XInternAtom(dpy, "RTERM_PASTE", False);
     a_wmdel = XInternAtom(dpy, "WM_DELETE_WINDOW", False);
     XSetWMProtocols(dpy, win, &a_wmdel, 1);
+    {
+        Atom op = XInternAtom(dpy, "_NET_WM_WINDOW_OPACITY", False);
+        unsigned long opv = 0xE8000000UL;
+        XChangeProperty(dpy, win, op, XA_CARDINAL, 32, PropModeReplace,
+                        (unsigned char *)&opv, 1);
+    }
 
     XSetLocaleModifiers("");
     if ((xim = XOpenIM(dpy, NULL, NULL, NULL)))

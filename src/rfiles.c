@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#include <X11/Xatom.h>
 #include <X11/keysym.h>
 #include <X11/Xft/Xft.h>
 #include <ctype.h>
@@ -1112,6 +1113,12 @@ int main(int argc, char **argv) {
     XStoreName(dpy, win, "rfiles");
     XClassHint ch = {"rfiles", "Rfiles"};
     XSetClassHint(dpy, win, &ch);
+    {
+        Atom op = XInternAtom(dpy, "_NET_WM_WINDOW_OPACITY", False);
+        unsigned long opv = 0xE8000000UL;
+        XChangeProperty(dpy, win, op, XA_CARDINAL, 32, PropModeReplace,
+                        (unsigned char *)&opv, 1);
+    }
     XMapWindow(dpy, win);
 
     dbuf = XCreatePixmap(dpy, win, (unsigned)width, (unsigned)height,
