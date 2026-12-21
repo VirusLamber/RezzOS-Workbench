@@ -715,7 +715,7 @@ static void draw_badge(int x, int y, const Ent *e) {
     rrect(x, y, 18, 18, 5, ic);
     int kind = icon_kind(e);
     if (kind >= 0 && icons[kind]) {
-        XCopyArea(dpy, icons[kind], win, gc, 0, 0, 16, 16, x + 1, y + 1);
+        XCopyArea(dpy, icons[kind], dbuf, gc, 0, 0, 16, 16, x + 1, y + 1);
         return;
     }
     char L[2] = {icon_letter(e), 0};
