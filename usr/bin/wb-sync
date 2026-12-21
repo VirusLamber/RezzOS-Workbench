@@ -12,9 +12,32 @@ sync_path() {
 }
 
 echo "wb-sync: $SRC -> /"
+# Files the live system owns: backing them up around the bulk etc/ copy keeps
+# repo checkouts (which may carry stale or minimal versions) from clobbering
+# accounts, networking and dropbear host keys on every sync.
+SENSITIVE="passwd shadow group gshadow hosts hostname resolv.conf fstab network.conf localtime timezone font.conf keymap.conf issue motd os-release profile inputrc shells sudoers"
 for f in etc init; do
     [ -e "$SRC/$f" ] || continue
+    for s in $SENSITIVE; do
+        [ -f "/etc/$s" ] && cp -a "/etc/$s" "/etc/$s.wbsync-bak" 2>/dev/null
+    done
     cp -a "$SRC/$f" "/" 2>/dev/null || echo "  ! $f"
+    for s in $SENSITIVE; do
+        [ -f "/etc/$s.wbsync-bak" ] && mv -f "/etc/$s.wbsync-bak" "/etc/$s"
+    done
+done
+
+# Windows checkouts cannot carry exec bits or real symlinks: runit service
+# entries arrive either as mode-644 files (runsv exits with "Permission
+# denied") or as regular files holding the link target text (runsvdir skips
+# them). Repair both in place after every sync.
+find /etc/sv -name run -type f -exec chmod 755 {} + 2>/dev/null
+for f in /etc/runit/runsvdir/default/*; do
+    [ -f "$f" ] && [ ! -L "$f" ] || continue
+    t=$(cat "$f" 2>/dev/null)
+    case "$t" in
+        /etc/sv/*) rm -f "$f"; ln -s "$t" "$f" ;;
+    esac
 done
 
 for f in "$SRC"/usr/bin/*; do

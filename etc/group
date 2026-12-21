@@ -14,3 +14,5 @@ cdrom:x:11:
 tape:x:26:
 kvm:x:36:
 lightdm:x:103:
+messagebus:x:101:
+netdev:x:102:

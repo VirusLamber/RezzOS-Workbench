@@ -73,6 +73,9 @@ static XftColor c_bg, c_panel, c_raised, c_hover, c_border, c_fg, c_dim,
 static Ent *ents;
 static int nents, capents;
 static int sel = -1;
+static int *msel;
+static int msel_n, msel_cap;
+static int confirm_multi;
 static int scroll;
 static int hover_row = -1;
 static char cwd[PATH_MAX];
@@ -273,6 +276,7 @@ static int ent_cmp(const void *a, const void *b) {
 static void free_ents(void) {
     for (int i = 0; i < nents; i++) free(ents[i].name);
     nents = 0;
+    msel_n = 0;
 }
 
 static int load_dir(void) {
@@ -341,6 +345,27 @@ static void ent_path(int idx, char *buf, size_t n) {
     if (idx < 0 || idx >= nents) { snprintf(buf, n, "%s", cwd); return; }
     snprintf(buf, n, "%s/%s", cwd, ents[idx].name);
 }
+
+static int msel_has(int i) {
+    for (int k = 0; k < msel_n; k++) if (msel[k] == i) return 1;
+    return 0;
+}
+
+static void msel_add(int i) {
+    if (i <= 0 || msel_has(i)) return;
+    if (msel_n == msel_cap) {
+        msel_cap = msel_cap ? msel_cap * 2 : 16;
+        msel = realloc(msel, (size_t)msel_cap * sizeof *msel);
+    }
+    msel[msel_n++] = i;
+}
+
+static void msel_del(int i) {
+    for (int k = 0; k < msel_n; k++)
+        if (msel[k] == i) { msel[k] = msel[--msel_n]; return; }
+}
+
+static void msel_clear(void) { msel_n = 0; }
 
 static int looks_text(const char *path) {
     int fd = open(path, O_RDONLY);
@@ -500,6 +525,31 @@ static void do_delete(const char *path, int is_dir) {
     load_dir();
 }
 
+static void delete_selected(void) {
+    int m = 0;
+    char (*paths)[PATH_MAX] = malloc((size_t)msel_n * sizeof *paths);
+    int *dirs = malloc((size_t)msel_n * sizeof *dirs);
+    if (!paths || !dirs) { free(paths); free(dirs); return; }
+    for (int k = 0; k < msel_n; k++) {
+        int idx = msel[k];
+        if (idx <= 0 || idx >= nents) continue;
+        ent_path(idx, paths[m], sizeof paths[m]);
+        dirs[m] = ents[idx].is_dir;
+        m++;
+    }
+    msel_clear();
+    int ok = 0;
+    for (int j = 0; j < m; j++) {
+        int rc = dirs[j] ? nftw(paths[j], nftw_rm, 32, FTW_DEPTH | FTW_PHYS) : unlink(paths[j]);
+        if (rc == 0) ok++;
+    }
+    free(paths);
+    free(dirs);
+    if (ok == m && m > 0) set_status("deleted %d item%s", m, m == 1 ? "" : "s");
+    else if (m > 0) set_status_err("deleted %d of %d items", ok, m);
+    load_dir();
+}
+
 static void start_paste(void) {
     if (!clip_path[0]) { set_status("clipboard is empty"); return; }
     const char *base = strrchr(clip_path, '/');
@@ -612,7 +662,15 @@ static void submit_input(void) {
 }
 
 static void request_delete(void) {
+    if (msel_n > 0) {
+        confirm_multi = 1;
+        mode_confirm = 1;
+        confirm_yes = 1;
+        mark_dirty();
+        return;
+    }
     if (sel <= 0) { set_status("select an item first"); return; }
+    confirm_multi = 0;
     ent_path(sel, confirm_path, sizeof confirm_path);
     confirm_is_dir = ents[sel].is_dir;
     mode_confirm = 1;
@@ -779,7 +837,10 @@ static void draw_list_row(int idx, int y) {
     int rw = width - lx - PAD;
     int xshift = (int)row_intro_offset(idx);
     if (idx == sel) fill(lx - 6, y, rw + 6, ROWH, &c_accent_d);
-    else if (idx == hover_row) fill(lx - 6, y, rw + 6, ROWH, &c_hover);
+    else if (msel_has(idx)) {
+        fill(lx - 6, y, rw + 6, ROWH, &c_hover);
+        fill(lx - 10, y + 4, 3, ROWH - 8, &c_accent);
+    } else if (idx == hover_row) fill(lx - 6, y, rw + 6, ROWH, &c_hover);
 
     const char *name = ents[idx].name;
     if (!strcmp(name, "..")) {
@@ -880,10 +941,14 @@ static void draw_overlay(void) {
         if (blink) fill(cx, fy + 7, 2, fh - 14, &c_accent);
         draw_text(f_small, &c_dim, bx + 24, by + bh - 16, "Enter ok   Esc cancel");
     } else {
-        const char *base = strrchr(confirm_path, '/');
-        base = base ? base + 1 : confirm_path;
         char msg[600];
-        snprintf(msg, sizeof msg, "Delete '%s'? This cannot be undone.", base);
+        if (confirm_multi)
+            snprintf(msg, sizeof msg, "Delete %d selected items? This cannot be undone.", msel_n);
+        else {
+            const char *base = strrchr(confirm_path, '/');
+            base = base ? base + 1 : confirm_path;
+            snprintf(msg, sizeof msg, "Delete '%s'? This cannot be undone.", base);
+        }
         draw_text(f_big, &c_fg, bx + 24, by + 42, "Confirm delete");
         draw_text(f_list, &c_dim, bx + 24, by + 74, msg);
         int gap = 16;
@@ -1110,6 +1175,12 @@ static void handle_key(XKeyEvent *ev) {
     if (mode_confirm) {
         if (ks == XK_Escape || ks == XK_n || ks == XK_N) { mode_confirm = 0; mark_dirty(); return; }
         if (ks == XK_y || ks == XK_Y || ks == XK_Return) {
+            if (confirm_multi) {
+                mode_confirm = 0;
+                confirm_multi = 0;
+                delete_selected();
+                return;
+            }
             char path[PATH_MAX];
             snprintf(path, sizeof path, "%s", confirm_path);
             int was_dir = confirm_is_dir;
@@ -1352,6 +1423,12 @@ int main(int argc, char **argv) {
                             mode_confirm = 0;
                             mark_dirty();
                         } else if (x >= x0 + bwid + gap && x < x0 + 2 * bwid + gap) {
+                            if (confirm_multi) {
+                                mode_confirm = 0;
+                                confirm_multi = 0;
+                                delete_selected();
+                                break;
+                            }
                             char path[PATH_MAX];
                             snprintf(path, sizeof path, "%s", confirm_path);
                             int was_dir = confirm_is_dir;
@@ -1390,14 +1467,28 @@ int main(int argc, char **argv) {
                         int row = scroll + (y - list_top_y()) / ROWH;
                         long now = now_ms();
                         if (row >= 0 && row < nents) {
-                            if (row == last_click_row && now - last_click_ms < 450) {
+                            unsigned int mstate = e.xbutton.state;
+                            if (mstate & ControlMask) {
                                 sel = row;
-                                open_entry(row);
+                                if (msel_has(row)) msel_del(row); else msel_add(row);
+                                last_click_row = -1;
+                            } else if ((mstate & ShiftMask) && sel >= 0) {
+                                int a = sel < row ? sel : row;
+                                int b = sel < row ? row : sel;
+                                for (int i = a; i <= b; i++) msel_add(i);
+                                sel = row;
                                 last_click_row = -1;
                             } else {
-                                sel = row;
-                                last_click_row = row;
-                                last_click_ms = now;
+                                msel_clear();
+                                if (row == last_click_row && now - last_click_ms < 450) {
+                                    sel = row;
+                                    open_entry(row);
+                                    last_click_row = -1;
+                                } else {
+                                    sel = row;
+                                    last_click_row = row;
+                                    last_click_ms = now;
+                                }
                             }
                             ensure_visible();
                         }
