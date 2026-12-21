@@ -1188,7 +1188,6 @@ int main(int argc, char **argv) {
                         (unsigned char *)&opv, 1);
     }
     XMapWindow(dpy, win);
-    load_icons();
 
     dbuf = XCreatePixmap(dpy, win, (unsigned)width, (unsigned)height,
                          DefaultDepth(dpy, screen));
@@ -1227,6 +1226,7 @@ int main(int argc, char **argv) {
     alloc_color(&c_font, COL_FONT);
     alloc_color(&c_disk, COL_DISK);
     alloc_color(&c_key, COL_KEY);
+    load_icons();
 
     set_status("%s", "rfiles - file manager");
     load_dir();
