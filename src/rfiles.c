@@ -703,7 +703,7 @@ static void load_icons(void) {
         snprintf(path, sizeof path, "/usr/share/icons/rezzos/%s.xbm", icon_names[i]);
         if (XReadBitmapFileData(path, &w, &h, &data, &x, &y) == BitmapSuccess && data) {
             icons[i] = XCreatePixmapFromBitmapData(dpy, win, (char *)data, w, h,
-                                                  c_bg.pixel, icon_bg[i]->pixel,
+                                                  c_fg.pixel, icon_bg[i]->pixel,
                                                   DefaultDepth(dpy, DefaultScreen(dpy)));
             XFree(data);
         }
