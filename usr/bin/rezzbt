@@ -1,0 +1,13 @@
+#!/bin/sh
+case "${1:-}" in
+    "") echo "usage: rezzbt scan|pair <mac>|connect <mac>|trust <mac>|known|power on|off|agents" ;;
+    scan) bluetoothctl --timeout 8 scan on ;;
+    pair) bluetoothctl pair "$2" ;;
+    connect) bluetoothctl connect "$2" ;;
+    trust) bluetoothctl trust "$2" ;;
+    known) bluetoothctl devices ;;
+    "power on") bluetoothctl power on ;;
+    "power off") bluetoothctl power off ;;
+    agents) bluetoothctl agent on; bluetoothctl default-agent; bluetoothctl power on; bluetoothctl discoverable on; bluetoothctl pairable on ;;
+    *) echo "unknown: $1" >&2; exit 1 ;;
+esac
