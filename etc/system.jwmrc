@@ -175,6 +175,6 @@
         <Program label="Log out">/usr/bin/rezzlogout</Program>
         <Restart label="Restart window manager"/>
         <Exit label="Exit window manager"/>
-    </RootMenu>
+        </RootMenu>
 
 </JWM>
