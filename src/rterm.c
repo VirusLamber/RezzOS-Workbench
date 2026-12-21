@@ -901,7 +901,7 @@ int main(int argc, char **argv) {
     XSetWMProtocols(dpy, win, &a_wmdel, 1);
     {
         Atom op = XInternAtom(dpy, "_NET_WM_WINDOW_OPACITY", False);
-        unsigned long opv = 0xE8000000UL;
+        unsigned long opv = 0xCC000000UL;
         XChangeProperty(dpy, win, op, XA_CARDINAL, 32, PropModeReplace,
                         (unsigned char *)&opv, 1);
     }
