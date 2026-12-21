@@ -351,7 +351,7 @@ if [ -f sbin/apk.static ]; then
         fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X http://dl-cdn.alpinelinux.org/alpine/v3.20/main -X http://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add gcc musl-dev zlib-dev make git openssh helix xorg-server jwm xinit xauth setxkbmap xf86-video-vesa font-dejavu udev xf86-input-libinput libx11-dev libxft-dev libxcomposite-dev tar libc6-compat libstdc++ bluez
         : > "$ROOTFS_DIR/etc/workbench"
     else
-        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X http://dl-cdn.alpinelinux.org/alpine/v3.20/main -X http://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add feh scrot zenity helix rofi menu-cache gvfs gcc
+        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X http://dl-cdn.alpinelinux.org/alpine/v3.20/main -X http://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add feh scrot zenity helix rofi menu-cache gvfs gcc dillo dunst
     fi
 fi
 

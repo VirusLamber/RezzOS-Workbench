@@ -159,6 +159,11 @@
     <RootMenu onroot="3" height="0">
         <Program label="Terminal (rterm)">/usr/bin/rterm</Program>
         <Program label="Files (rfiles)">/usr/bin/rfiles</Program>
+        <Program label="Browser (dillo)">/usr/bin/dillo</Program>
+        <Separator/>
+        <Program label="Volume: mute">/usr/bin/system-volume mute</Program>
+        <Program label="Volume: up">/usr/bin/system-volume up</Program>
+        <Program label="Volume: down">/usr/bin/system-volume down</Program>
         <Separator/>
         <Program label="Workbench menu">/usr/bin/rezzrun "Workbench menu" /usr/bin/rezzmenu</Program>
         <Program label="System dashboard">/usr/bin/rezzrun "System dashboard" /usr/bin/rezzsys</Program>

@@ -420,6 +420,14 @@ static void control(unsigned char b) {
     case '\r': cx = 0; wrap_pending = 0; break;
     case '\b': if (cx > 0) cx--; wrap_pending = 0; break;
     case '\t': cx = clampi((cx / 8 + 1) * 8, 0, cols - 1); wrap_pending = 0; break;
+    case 7:
+        XBell(dpy, 0);
+        {
+            XWMHints wh; memset(&wh, 0, sizeof wh);
+            wh.flags = 1 << 8;
+            XSetWMHints(dpy, win, &wh);
+        }
+        break;
     }
 }
 

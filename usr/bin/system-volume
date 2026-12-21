@@ -1,0 +1,16 @@
+#!/bin/sh
+set -u
+CARD="${VOLUME_CARD:-default}"
+ctl() { amixer -c "$CARD" sget Master 2>/dev/null | awk -F'[][]' '/Playback/{print $2}'; }
+vol() { amixer -c "$CARD" sget Master 2>/dev/null | awk -F'[][]' '/Playback/{print $4}' | tr -d '%'; }
+case "${1:-}" in
+    mute|toggle)
+        st=$(ctl); v=$(vol)
+        if [ "$st" = "on" ]; then amixer -c "$CARD" sset Master mute; else amixer -c "$CARD" sset Master unmute; fi
+        ;;
+    up)   amixer -c "$CARD" sset Master 5%+ ;;
+    down) amixer -c "$CARD" sset Master 5%- ;;
+    set)  amixer -c "$CARD" sset Master "$2" ;;
+    status) ctl; vol; ;;
+    *) echo "usage: system-volume mute|up|down|set <N%>|status" >&2; exit 1 ;;
+esac
