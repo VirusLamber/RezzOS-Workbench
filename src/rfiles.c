@@ -664,9 +664,60 @@ static char icon_letter(const Ent *e) {
     return '*';
 }
 
+static int icon_kind(const Ent *e) {
+    if (e->is_dir) return 0;
+    const char *n = e->name;
+    const char *dot = strrchr(n, '.');
+    if (dot) {
+        char ext[16]; snprintf(ext, sizeof ext, "%s", dot);
+        if (!strcasecmp(ext, ".png") || !strcasecmp(ext, ".jpg") || !strcasecmp(ext, ".jpeg") ||
+            !strcasecmp(ext, ".gif") || !strcasecmp(ext, ".svg") || !strcasecmp(ext, ".bmp") ||
+            !strcasecmp(ext, ".ico") || !strcasecmp(ext, ".webp")) return 2;
+        if (!strcasecmp(ext, ".zip") || !strcasecmp(ext, ".tar") || !strcasecmp(ext, ".gz") ||
+            !strcasecmp(ext, ".xz") || !strcasecmp(ext, ".bz2") || !strcasecmp(ext, ".7z") ||
+            !strcasecmp(ext, ".rar") || !strcasecmp(ext, ".qcow2") || !strcasecmp(ext, ".iso")) return 3;
+        if (!strcasecmp(ext, ".mp3") || !strcasecmp(ext, ".wav") || !strcasecmp(ext, ".ogg") ||
+            !strcasecmp(ext, ".flac") || !strcasecmp(ext, ".m4a") || !strcasecmp(ext, ".opus")) return 6;
+        if (!strcasecmp(ext, ".mp4") || !strcasecmp(ext, ".mkv") || !strcasecmp(ext, ".avi") ||
+            !strcasecmp(ext, ".webm") || !strcasecmp(ext, ".mov") || !strcasecmp(ext, ".m4v")) return 7;
+        if (!strcasecmp(ext, ".sh") || !strcasecmp(ext, ".c") || !strcasecmp(ext, ".h") ||
+            !strcasecmp(ext, ".py") || !strcasecmp(ext, ".rs") || !strcasecmp(ext, ".go") ||
+            !strcasecmp(ext, ".js") || !strcasecmp(ext, ".conf") || !strcasecmp(ext, ".cfg") ||
+            !strcasecmp(ext, ".toml") || !strcasecmp(ext, ".json") || !strcasecmp(ext, ".xml") ||
+            !strcasecmp(ext, ".md") || !strcasecmp(ext, ".txt") || !strcasecmp(ext, ".log") ||
+            !strcasecmp(ext, ".desktop")) return 1;
+    }
+    if (e->is_link) return 5;
+    if (e->mode & S_IXUSR) return 4;
+    return -1;
+}
+
+static Pixmap icons[8];
+static XftColor *icon_bg[8];
+static const char *icon_names[8] = {"dir", "text", "image", "archive", "exec", "link", "audio", "video"};
+static void load_icons(void) {
+    icon_bg[0] = &c_dir; icon_bg[1] = &c_txt; icon_bg[2] = &c_arc; icon_bg[3] = &c_arc;
+    icon_bg[4] = &c_exe; icon_bg[5] = &c_dim; icon_bg[6] = &c_dim; icon_bg[7] = &c_dim;
+    for (int i = 0; i < 8; i++) {
+        char path[256]; unsigned int w, h; int x, y; unsigned char *data = NULL;
+        snprintf(path, sizeof path, "/usr/share/icons/rezzos/%s.xbm", icon_names[i]);
+        if (XReadBitmapFileData(path, &w, &h, &data, &x, &y) == BitmapSuccess && data) {
+            icons[i] = XCreatePixmapFromBitmapData(dpy, win, (char *)data, w, h,
+                                                  c_bg.pixel, icon_bg[i]->pixel,
+                                                  DefaultDepth(dpy, DefaultScreen(dpy)));
+            XFree(data);
+        }
+    }
+}
+
 static void draw_badge(int x, int y, const Ent *e) {
     XftColor *ic = icon_color(e);
     rrect(x, y, 18, 18, 5, ic);
+    int kind = icon_kind(e);
+    if (kind >= 0 && icons[kind]) {
+        XCopyArea(dpy, icons[kind], win, gc, 0, 0, 16, 16, x + 1, y + 1);
+        return;
+    }
     char L[2] = {icon_letter(e), 0};
     int lw = text_w(f_small, L);
     draw_text(f_small, &c_bg, x + (18 - lw) / 2, y + 14, L);
@@ -1120,6 +1171,7 @@ int main(int argc, char **argv) {
                         (unsigned char *)&opv, 1);
     }
     XMapWindow(dpy, win);
+    load_icons();
 
     dbuf = XCreatePixmap(dpy, win, (unsigned)width, (unsigned)height,
                          DefaultDepth(dpy, screen));
