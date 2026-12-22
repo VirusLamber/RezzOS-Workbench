@@ -646,7 +646,17 @@ if [ "$WORKBENCH" = 1 ]; then
     qemu-img create -q -f raw "$DISK_RAW" 5G
     chmod 755 "$ROOTFS_DIR"
     fakeroot mkfs.ext4 -q -F -L rezzosroot -m 0 -d "$ROOTFS_DIR" "$DISK_RAW"
-    qemu-img convert -f raw -O qcow2 "$DISK_RAW" "$DISK_NEW"
+    # zstd cuts the workbench image roughly in half vs the default qcow2
+    # compression; DISK_COMPRESS=off falls back to a plain convert.
+    if [ "${DISK_COMPRESS:-zstd}" = zstd ]; then
+        if ! qemu-img convert -f raw -O qcow2 -c -o compression_type=zstd "$DISK_RAW" "$DISK_NEW"; then
+            echo "zstd qcow2 compression failed, retrying without it" >&2
+            rm -f "$DISK_NEW"
+            qemu-img convert -f raw -O qcow2 "$DISK_RAW" "$DISK_NEW"
+        fi
+    else
+        qemu-img convert -f raw -O qcow2 "$DISK_RAW" "$DISK_NEW"
+    fi
     mv -f "$DISK_NEW" "$REPO_DIR/disk.qcow2"
     rm -f "$DISK_RAW"
 else
@@ -676,6 +686,19 @@ if command -v grub-mkrescue >/dev/null 2>&1 && command -v xorriso >/dev/null 2>&
     if [ ! -s "$REPO_DIR/rezzos.iso" ]; then
         echo "grub-mkrescue reported success but produced no image."
         exit 1
+    fi
+
+    # Verify the ISO actually carries both BIOS and UEFI El Torito entries;
+    # a BIOS-only image will not boot on UEFI-only machines.
+    if command -v xorriso >/dev/null 2>&1; then
+        ELTORITO=$(xorriso -indev "$REPO_DIR/rezzos.iso" -report_el_torito plain 2>/dev/null || true)
+        if printf '%s\n' "$ELTORITO" | grep -qi 'platform id.*0xef\|efi'; then
+            echo "ISO boot entries: BIOS + UEFI OK"
+        else
+            echo "WARNING: rezzos.iso has no UEFI El Torito entry (BIOS-only)." >&2
+            echo "         Install the EFI GRUB modules (e.g. grub2-efi-x64 on Fedora," >&2
+            echo "         grub-efi-amd64-bin on Debian) and rebuild for UEFI boot." >&2
+        fi
     fi
 
     rm -f "$ISO_DIR/boot/bzImage" "$ISO_DIR/boot/rootfs.cpio.gz"

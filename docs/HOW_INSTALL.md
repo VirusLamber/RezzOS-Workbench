@@ -78,6 +78,11 @@ Once the system starts successfully, you will be able to use RezzOS normally.
 
 ## Important Notes
 
+- The ISO ships with both BIOS and UEFI boot entries, but it is **not signed**.
+  On PCs with Secure Boot enabled you must disable Secure Boot (or enable CSM /
+  Legacy boot for BIOS mode) for the USB drive to start.
+- On some UEFI firmware the USB stick only appears after enabling "USB boot"
+  support or temporarily disabling Secure Boot in the firmware settings.
 - This guide is intended for general-purpose users and follows a simplified installation flow.
 - Before continuing, review all installation prompts carefully.
 - If additional clarification is needed, refer to the project documentation and technical resources provided in the repository.

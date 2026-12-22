@@ -77,6 +77,7 @@ installed, and they are equally useful on the full desktop build.
 | `rezzsplash start\|step\|done\|clear` | Graphical boot splash drawn on `/dev/fb0` from `/init` on workbench images: `rezzfb` renders `/usr/share/rezzos/logo.png` (from `images/logo.png`) with a progress bar and boot stage line; without a framebuffer it falls back to foreground 16-colour ANSI on `/dev/tty1`. Never touches serial or SSH. The finished splash stays on screen until the desktop takes over VT 7. |
 | `rezzprofile list\|show\|install\|load\|remove\|save\|diff` | Repeatable APK/toolchain profiles. Built-ins: `cpp`, `web`, `rust`, `go`, `python`, `full-dev`; aliases `c-cpp`, `web-node`, `py`, `full`; `load` is an alias for `install`. Saved profiles live in `~/.config/rezzos/profiles`. `rezztool` is an alias. |
 | `rezzpkg status\|update\|search\|info\|add\|del\|upgrade\|installed\|world\|clean` | Package index and APK wrapper: repositories, cached `APKINDEX` files with size and age, explicit package count, 80-column search, install/remove/upgrade and cache cleaning. |
+| `rpack [status\|update\|upgrade\|install\|remove\|search\|info\|depends\|list\|world\|repo\|clean]` | RezzOS package manager (alias `rp`): apk-backed install/remove/upgrade, local `.apk` files (`rpack install ./foo.apk`), repository management (`rpack repo add\|remove\|list`), index status and cache cleaning. |
 
 ### Workbench desktop (JWM, solid background)
 

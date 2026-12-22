@@ -9,7 +9,8 @@ SSH_PORT="${SSH_PORT:-2222}"
 VNC_DISPLAY="${VNC_DISPLAY:-1}"
 VNC_PORT=$((5900 + VNC_DISPLAY))
 NOVNC_PORT="${NOVNC_PORT:-6080}"
-NOVNC_WEB="${NOVNC_WEB:-/usr/share/novnc}"
+NOVNC_WEB="${NOVNC_WEB:-}"
+NOVNC_BIND="${NOVNC_BIND:-0.0.0.0}"
 RUN="${REZZ_RUN_DIR:-${TMPDIR:-/tmp}/rezzos-workbench}"
 SNAP_DIR="${REZZ_SNAPSHOT_DIR:-$REPO_DIR/.rezz-snapshots}"
 
@@ -39,7 +40,8 @@ Usage: $0 [--daemon|-d] [--vnc] [--stop] [--help]
   --help        show this help
 
 Environment overrides: MEM (2G), CPUS (4), SSH_PORT (2222), SHARE_DIR (cwd),
-VNC_DISPLAY (1), NOVNC_PORT (6080), REZZ_RUN_DIR (/tmp/rezzos-workbench).
+VNC_DISPLAY (1), NOVNC_PORT (6080), NOVNC_BIND (0.0.0.0), NOVNC_WEB (auto),
+REZZ_RUN_DIR (/tmp/rezzos-workbench).
 EOF
 }
 
@@ -240,15 +242,23 @@ cleanup() {
 [ "$DAEMON" = 0 ] && trap cleanup EXIT INT TERM
 
 if [ "$USE_VNC" = 1 ]; then
-    if command -v websockify >/dev/null 2>&1 && [ -d "$NOVNC_WEB" ]; then
+    # Locate the noVNC web root: explicit override, then common distro paths.
+    if [ -z "$NOVNC_WEB" ]; then
+        for d in /usr/share/novnc /usr/share/novnc/vnc.html \
+                 /usr/local/share/novnc /opt/novnc; do
+            if [ -f "$d/vnc.html" ]; then NOVNC_WEB=$d; break; fi
+            if [ -d "$d" ] && [ -f "$d/index.html" ]; then NOVNC_WEB=$d; break; fi
+        done
+    fi
+    if command -v websockify >/dev/null 2>&1 && [ -n "$NOVNC_WEB" ] && [ -d "$NOVNC_WEB" ]; then
         if [ "$DAEMON" = 1 ]; then
-            nohup websockify --web="$NOVNC_WEB" "0.0.0.0:$NOVNC_PORT" "127.0.0.1:$VNC_PORT" \
+            nohup websockify --web="$NOVNC_WEB" "$NOVNC_BIND:$NOVNC_PORT" "127.0.0.1:$VNC_PORT" \
                 > "$RUN/websockify.log" 2>&1 &
             WEB_PID=$!
             echo "$WEB_PID" > "$RUN/websockify.pid"
             sleep 0.5
         else
-            websockify --web="$NOVNC_WEB" "0.0.0.0:$NOVNC_PORT" "127.0.0.1:$VNC_PORT" \
+            websockify --web="$NOVNC_WEB" "$NOVNC_BIND:$NOVNC_PORT" "127.0.0.1:$VNC_PORT" \
                 > "$RUN/websockify.log" 2>&1 &
             WEB_PID=$!
             echo "$WEB_PID" > "$RUN/websockify.pid"
@@ -259,11 +269,17 @@ fi
 echo "share : $SHARE_DIR -> /mnt/host"
 echo "ssh   : ssh -p $SSH_PORT root@localhost   (password: rezzos)"
 if [ "$USE_VNC" = 1 ]; then
-    echo "vnc   : 127.0.0.1:$VNC_PORT"
+    echo "vnc   : vnc://127.0.0.1:$VNC_PORT"
     if [ -n "$WEB_PID" ]; then
         echo "screen: http://localhost:$NOVNC_PORT/vnc.html?autoconnect=true&resize=scale"
     else
-        echo "screen: VNC only (install websockify + novnc for the browser console)"
+        echo "screen: raw VNC only - noVNC web console unavailable"
+        if ! command -v websockify >/dev/null 2>&1; then
+            echo "        install websockify, e.g.: sudo dnf install python3-websockify novnc"
+        elif [ -z "$NOVNC_WEB" ] || [ ! -d "$NOVNC_WEB" ]; then
+            echo "        noVNC web files not found; install novnc or set NOVNC_WEB=/path/to/novnc"
+        fi
+        echo "        any VNC client (TigerVNC, Remmina, vinagre) can use vnc://127.0.0.1:$VNC_PORT"
     fi
 else
     echo "screen: QEMU window (VGA console; login root / rezzos)"
