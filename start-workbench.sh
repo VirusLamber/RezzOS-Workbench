@@ -33,6 +33,7 @@ Usage: $0 [--daemon|-d] [--vnc] [--stop] [--help]
   --stop        stop a daemonized VM and its websockify process
   --share DIR   export DIR to the guest at /mnt/host (same as SHARE_DIR)
   --disk-info   print qcow2 size, format and virtual capacity
+  --check       verify host prerequisites (qemu, accel, VNC stack) and exit
   --snapshot N  create a compressed qcow2 copy named N (VM must be stopped)
   --backup      create a timestamped snapshot (VM must be stopped)
   --list-snapshots  list snapshots in .rezz-snapshots
@@ -53,6 +54,7 @@ while [ $# -gt 0 ]; do
         --share) [ $# -ge 2 ] || { echo "--share needs a directory" >&2; exit 2; }; SHARE_DIR=$2; shift ;;
         --share=*) SHARE_DIR=${1#--share=} ;;
         --disk-info) ACTION=disk-info ;;
+        --check) ACTION=check ;;
         --snapshot) [ $# -ge 2 ] || { echo "--snapshot needs a name" >&2; exit 2; }; ACTION=snapshot; SNAPSHOT_NAME=$2; shift ;;
         --backup) ACTION=backup ;;
         --list-snapshots) ACTION=list-snapshots ;;
@@ -72,7 +74,7 @@ stop_daemon() {
                 kill "$pid" 2>/dev/null || true
                 i=0
                 while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 20 ]; do
-                    sleep 0.2
+                    sleep 0.2 2>/dev/null || sleep 1
                     i=$((i + 1))
                 done
                 kill -9 "$pid" 2>/dev/null || true
@@ -87,6 +89,68 @@ if [ "$ACTION" = stop ]; then
     stop_daemon
     echo "RezzOS-Workbench stopped (runtime dir: $RUN)"
     exit 0
+fi
+
+find_novnc_web() {
+    for d in ${NOVNC_WEB:-} /usr/share/novnc /usr/share/novnc/vnc.html \
+             /usr/local/share/novnc /opt/novnc /usr/local/www/novnc; do
+        [ -n "$d" ] || continue
+        if [ -f "$d/vnc.html" ]; then echo "$d"; return 0; fi
+    done
+    return 1
+}
+
+websockify_cmd() {
+    if command -v websockify >/dev/null 2>&1; then
+        echo "websockify"
+    elif command -v python3 >/dev/null 2>&1 && python3 -c 'import websockify' >/dev/null 2>&1; then
+        echo "python3 -m websockify"
+    fi
+}
+
+vnc_install_hint() {
+    case "$(uname -s)" in
+        FreeBSD)
+            echo "sudo pkg install novnc py311-websockify   (or: pkg search -o websockify)"
+            ;;
+        Linux)
+            if [ -r /etc/os-release ]; then . /etc/os-release 2>/dev/null || true; fi
+            case "${ID:-}" in
+                fedora|rhel|centos) echo "sudo dnf install novnc python3-websockify" ;;
+                debian|ubuntu|linuxmint|pop|raspbian) echo "sudo apt install novnc websockify" ;;
+                arch|manjaro) echo "sudo pacman -S novnc python-websockify" ;;
+                opensuse*) echo "sudo zypper install novnc python3-websockify" ;;
+                *) echo "install novnc + websockify with your package manager" ;;
+            esac
+            ;;
+        *) echo "install novnc + websockify with your package manager" ;;
+    esac
+}
+
+if [ "$ACTION" = check ]; then
+    rc=0
+    mark() { # mark <ok|warn|fail> <text>
+        case "$1" in
+            ok)   printf '  \033[1;32mOK  \033[0m %s\n' "$2" ;;
+            warn) printf '  \033[1;33mWARN\033[0m %s\n' "$2" ;;
+            fail) printf '  \033[1;31mFAIL\033[0m %s\n' "$2"; rc=1 ;;
+        esac
+    }
+    echo "RezzOS-Workbench preflight:"
+    if [ -f "$KERNEL" ]; then mark ok "kernel $KERNEL"; else mark fail "missing $KERNEL (run ./build.sh --workbench)"; fi
+    if [ -f "$DISK" ]; then mark ok "disk $DISK"; else mark fail "missing $DISK (run ./build.sh --workbench)"; fi
+    if command -v qemu-system-x86_64 >/dev/null 2>&1; then mark ok "qemu-system-x86_64 ($(qemu-system-x86_64 --version 2>/dev/null | head -1))"; else mark fail "qemu-system-x86_64 not found"; fi
+    command -v qemu-img >/dev/null 2>&1 && mark ok "qemu-img" || mark warn "qemu-img not found (snapshots/disk-info unavailable)"
+    if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then mark ok "accel: KVM"; else mark warn "accel: TCG (no /dev/kvm) - slow but works"; fi
+    WS=$(websockify_cmd)
+    if [ -n "$WS" ]; then mark ok "websockify: $WS"; else mark warn "websockify missing - raw VNC only (no browser console)"; fi
+    NW=$(find_novnc_web || true)
+    if [ -n "$NW" ]; then mark ok "noVNC web root: $NW"; else mark warn "noVNC files not found - install novnc for http://localhost:$NOVNC_PORT"; fi
+    if [ -z "$WS" ] || [ -z "$NW" ]; then
+        printf '  hint: %s\n' "$(vnc_install_hint)"
+    fi
+    echo "Raw VNC will be at vnc://127.0.0.1:$VNC_PORT (any VNC client works without noVNC)."
+    exit $rc
 fi
 
 snapshot_file() {
@@ -242,23 +306,17 @@ cleanup() {
 [ "$DAEMON" = 0 ] && trap cleanup EXIT INT TERM
 
 if [ "$USE_VNC" = 1 ]; then
-    # Locate the noVNC web root: explicit override, then common distro paths.
-    if [ -z "$NOVNC_WEB" ]; then
-        for d in /usr/share/novnc /usr/share/novnc/vnc.html \
-                 /usr/local/share/novnc /opt/novnc; do
-            if [ -f "$d/vnc.html" ]; then NOVNC_WEB=$d; break; fi
-            if [ -d "$d" ] && [ -f "$d/index.html" ]; then NOVNC_WEB=$d; break; fi
-        done
-    fi
-    if command -v websockify >/dev/null 2>&1 && [ -n "$NOVNC_WEB" ] && [ -d "$NOVNC_WEB" ]; then
+    [ -z "${NOVNC_WEB:-}" ] && NOVNC_WEB=$(find_novnc_web || true)
+    WS=$(websockify_cmd)
+    if [ -n "$WS" ] && [ -n "$NOVNC_WEB" ] && [ -d "$NOVNC_WEB" ]; then
         if [ "$DAEMON" = 1 ]; then
-            nohup websockify --web="$NOVNC_WEB" "$NOVNC_BIND:$NOVNC_PORT" "127.0.0.1:$VNC_PORT" \
+            nohup $WS --web="$NOVNC_WEB" "$NOVNC_BIND:$NOVNC_PORT" "127.0.0.1:$VNC_PORT" \
                 > "$RUN/websockify.log" 2>&1 &
             WEB_PID=$!
             echo "$WEB_PID" > "$RUN/websockify.pid"
             sleep 0.5
         else
-            websockify --web="$NOVNC_WEB" "$NOVNC_BIND:$NOVNC_PORT" "127.0.0.1:$VNC_PORT" \
+            $WS --web="$NOVNC_WEB" "$NOVNC_BIND:$NOVNC_PORT" "127.0.0.1:$VNC_PORT" \
                 > "$RUN/websockify.log" 2>&1 &
             WEB_PID=$!
             echo "$WEB_PID" > "$RUN/websockify.pid"
@@ -274,10 +332,9 @@ if [ "$USE_VNC" = 1 ]; then
         echo "screen: http://localhost:$NOVNC_PORT/vnc.html?autoconnect=true&resize=scale"
     else
         echo "screen: raw VNC only - noVNC web console unavailable"
-        if ! command -v websockify >/dev/null 2>&1; then
-            echo "        install websockify, e.g.: sudo dnf install python3-websockify novnc"
-        elif [ -z "$NOVNC_WEB" ] || [ ! -d "$NOVNC_WEB" ]; then
-            echo "        noVNC web files not found; install novnc or set NOVNC_WEB=/path/to/novnc"
+        if [ -z "$WS" ] || [ -z "$NOVNC_WEB" ] || [ ! -d "$NOVNC_WEB" ]; then
+            echo "        $(vnc_install_hint)"
+            echo "        or set NOVNC_WEB=/path/to/novnc if files exist elsewhere"
         fi
         echo "        any VNC client (TigerVNC, Remmina, vinagre) can use vnc://127.0.0.1:$VNC_PORT"
     fi

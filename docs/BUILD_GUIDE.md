@@ -73,6 +73,8 @@ The workbench image includes console utilities for development and maintenance:
   archives `/etc`, `/root`, `/home` and the package manifest, and exports a
   reproducible toolchain bundle;
 - `rezzpkg` reports package index status and wraps common `apk` operations;
+- `rpack` (alias `rp`) is the RezzOS package command: install/remove/upgrade,
+  local `.apk` files, repository management and index status;
 - `rezzdoctor --fix/--json/--verbose` checks health and applies safe repairs;
 - `rezznet`, `rezzlog`, `rezzmux` and `rezzmenu` cover diagnostics, logs, tmux
   layouts and common command discovery;
@@ -81,6 +83,7 @@ The workbench image includes console utilities for development and maintenance:
 The host launcher can create a compressed disk snapshot without booting the VM:
 
 ```bash
+./start-workbench.sh --check       # verify qemu/VNC prerequisites first
 ./start-workbench.sh --disk-info
 ./start-workbench.sh --backup
 ./start-workbench.sh --list-snapshots

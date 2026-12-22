@@ -134,6 +134,7 @@ The plain upstream profile can still be built with `./build.sh`.
 ./start-workbench.sh --daemon      # start in background
 ./start-workbench.sh --stop        # power it off
 ./start-workbench.sh --disk-info   # inspect the persistent disk
+./start-workbench.sh --check       # verify qemu/VNC prerequisites
 ./start-workbench.sh --backup      # compressed snapshot before changes
 ./start-workbench.sh --list-snapshots
 ```
@@ -161,7 +162,17 @@ Drop `--daemon` to run in the foreground instead; on a machine with
 `DISPLAY`/`WAYLAND_DISPLAY` a normal QEMU window opens, and `--vnc` forces the
 noVNC console. Environment variables: `MEM` (default `2G`), `CPUS` (`4`),
 `SSH_PORT` (`2222`), `SHARE_DIR` (current directory), `VNC_DISPLAY` (`1` ->
-port 5901), `NOVNC_PORT` (`6080`), `REZZ_RUN_DIR` (`/tmp/rezzos-workbench`).
+port 5901), `NOVNC_PORT` (`6080`), `NOVNC_BIND` (`0.0.0.0`), `NOVNC_WEB`
+(auto-detected), `REZZ_RUN_DIR` (`/tmp/rezzos-workbench`).
+
+The browser console needs two host packages: `websockify` and `novnc`
+(e.g. `sudo dnf install python3-websockify novnc`, `sudo apt install
+websockify novnc`, on FreeBSD `pkg install novnc py311-websockify` — check
+`pkg search websockify` for the exact name). Without them the launcher still
+works: any VNC viewer (TigerVNC, Remmina, vinagre) can connect to the printed
+`vnc://127.0.0.1:5901` address. `python3 -m websockify` is used automatically
+when the module is installed but the `websockify` binary is not. Run
+`./start-workbench.sh --check` to see what is missing.
 
 > Passwords `root`/`rezzos` and `user`/`rezzos` are development defaults, and
 > ports are bound to localhost only. Change the passwords (`passwd root`) for
