@@ -1,0 +1,41 @@
+#!/bin/sh
+# Keep Wi-Fi DNS in /run/rezz-dns so a dhcpcd event cannot wipe out the
+# wired resolver configured by udhcpc in init.
+set -u
+
+[ -n "${reason:-}" ] || exit 0
+ifn=${ifname:-${interface:-}}
+[ -n "$ifn" ] || exit 0
+case "$ifn" in
+    eth0|lo) exit 0 ;;
+esac
+
+DIR=/run/rezz-dns
+FRAG="$DIR/$ifn"
+REBUILD=/usr/libexec/rezz-resolv
+mkdir -p "$DIR" 2>/dev/null || true
+
+case "$reason" in
+    BOUND|RENEW|REBIND|REBOOT|INFORM|BOUND6|RENEW6|REBIND6|REBOOT6|INFORM6|ROUTERADVERT)
+        dns=${new_domain_name_servers:-}
+        [ -n "$dns" ] || dns=${new_dhcp6_name_servers:-}
+        [ -n "$dns" ] || dns=${new_rdnss:-}
+        if [ -n "$dns" ]; then
+            : > "$FRAG"
+            for d in $dns; do
+                echo "nameserver $d" >> "$FRAG"
+            done
+        else
+            rm -f "$FRAG"
+        fi
+        ;;
+    EXPIRE|EXPIRE6|RELEASE|RELEASE6|STOP|STOP6|NOCARRIER|NOCARRIER6|NOCARRIER_ROAMING|DECONFIGURE|DECONFIGURE6|IPV4LL|FAIL)
+        rm -f "$FRAG"
+        ;;
+    *)
+        exit 0
+        ;;
+esac
+
+[ -x "$REBUILD" ] && "$REBUILD"
+exit 0

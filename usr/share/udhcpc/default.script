@@ -1,21 +1,33 @@
 #!/bin/sh
 [ -n "$1" ] || exit 1
+IF=${interface:-eth0}
+DIR=/run/rezz-dns
+FRAG="$DIR/$IF"
+REBUILD=/usr/libexec/rezz-resolv
 case "$1" in
   deconfig)
-    ip addr flush dev "$interface"
-    ip link set "$interface" up
+    ip addr flush dev "$IF"
+    ip link set "$IF" up
+    rm -f "$FRAG"
+    [ -x "$REBUILD" ] && "$REBUILD"
     ;;
   renew|bound)
-    ip addr flush dev "$interface"
-    ip addr add "$ip/${mask:-24}" dev "$interface"
+    ip addr flush dev "$IF"
+    ip addr add "$ip/${mask:-24}" dev "$IF"
     while ip route del default 2>/dev/null; do :; done
     for r in $router; do
-      ip route add default via "$r" dev "$interface"
+      ip route add default via "$r" dev "$IF"
     done
-    : > /etc/resolv.conf
-    for d in $dns; do
-      echo "nameserver $d" >> /etc/resolv.conf
-    done
+    mkdir -p "$DIR"
+    if [ -n "${dns:-}" ]; then
+      : > "$FRAG"
+      for d in $dns; do
+        echo "nameserver $d" >> "$FRAG"
+      done
+    else
+      rm -f "$FRAG"
+    fi
+    [ -x "$REBUILD" ] && "$REBUILD"
     ;;
 esac
 exit 0

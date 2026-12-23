@@ -19,7 +19,7 @@ APK_BIN=${APK_BIN:-apk}
 
 usage() {
     cat <<'EOF'
-rpack - RezzOS package manager
+rpack - RezzOS package manager (aliases: rp, pkg)
 
 usage:
   rpack                    show repository/index status (default)

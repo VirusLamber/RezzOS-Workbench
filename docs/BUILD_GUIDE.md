@@ -77,7 +77,7 @@ and installs GRUB for UEFI or BIOS. The same backend powers the GTK
   archives `/etc`, `/root`, `/home` and the package manifest, and exports a
   reproducible toolchain bundle;
 - `rezzpkg` reports package index status and wraps common `apk` operations;
-- `rpack` (alias `rp`) is the RezzOS package command: install/remove/upgrade,
+- `rpack` (aliases `rp` and `pkg`) is the RezzOS package command: install/remove/upgrade,
   local `.apk` files, repository management and index status;
 - `rezzdoctor --fix/--json/--verbose` checks health and applies safe repairs;
 - `rezznet`, `rezzlog`, `rezzmux` and `rezzmenu` cover diagnostics, logs, tmux

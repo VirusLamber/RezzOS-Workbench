@@ -146,10 +146,16 @@ elif [ -n "$STATIC_SRC" ]; then
     sleep 0.2
     ifconfig "$NETIF" "$IP" netmask "${MASK:-255.255.255.0}" up
     [ -n "${GW:-}" ] && route add default gw "$GW" 2>/dev/null || true
-    : > /etc/resolv.conf
+    mkdir -p /run/rezz-dns
+    : > "/run/rezz-dns/$NETIF"
     for ns in $DNS; do
-        echo "nameserver $ns" >> /etc/resolv.conf
+        echo "nameserver $ns" >> "/run/rezz-dns/$NETIF"
     done
+    if [ -x /usr/libexec/rezz-resolv ]; then
+        /usr/libexec/rezz-resolv
+    else
+        cp "/run/rezz-dns/$NETIF" /etc/resolv.conf
+    fi
 else
     ip link set "$NETIF" up 2>/dev/null || ifconfig "$NETIF" up
     sleep 0.2
@@ -179,7 +185,13 @@ else
     fi
 
     if ! grep -q '^nameserver' /etc/resolv.conf 2>/dev/null; then
-        echo "nameserver 8.8.8.8" > /etc/resolv.conf
+        mkdir -p /run/rezz-dns
+        echo "nameserver 8.8.8.8" > /run/rezz-dns/fallback
+        if [ -x /usr/libexec/rezz-resolv ]; then
+            /usr/libexec/rezz-resolv
+        else
+            echo "nameserver 8.8.8.8" > /etc/resolv.conf
+        fi
     fi
 fi
 splash_step 48 "Loading persistent data"
@@ -242,10 +254,6 @@ if [ -d /mnt/disk/var/lib/iwd ]; then
     mkdir -p /var/lib/iwd
     mount --bind /mnt/disk/var/lib/iwd /var/lib/iwd 2>/dev/null \
         || cp -a /mnt/disk/var/lib/iwd/. /var/lib/iwd/ 2>/dev/null || true
-fi
-
-if [ -x /usr/bin/pkg ]; then
-    /usr/bin/pkg restore
 fi
 
 fi # MODE=live
