@@ -389,6 +389,7 @@ rm -f "$ROOTFS_DIR/usr/bin/font" "$ROOTFS_DIR/usr/bin/rezzfont" "$ROOTFS_DIR/bin
 [ -d "$ROOTFS_DIR/usr" ] && chmod -R u+w "$ROOTFS_DIR/usr" 2>/dev/null || true
 cp -a "$REPO_DIR/usr/"* "$ROOTFS_DIR/usr/" 2>/dev/null || true
 cp -a "$REPO_DIR/etc/"* "$ROOTFS_DIR/etc/" 2>/dev/null || true
+chmod 755 "$ROOTFS_DIR/usr/libexec/rezz-resolv" "$ROOTFS_DIR/usr/lib/dhcpcd/dhcpcd-hooks/25-rezz-dns" 2>/dev/null || true
 [ -d "$REPO_DIR/root" ] && cp -a "$REPO_DIR/root/"* "$ROOTFS_DIR/root/" 2>/dev/null || true
 
 # Installer backend shared by the GTK rezzinstall and the disk-install CLI.
