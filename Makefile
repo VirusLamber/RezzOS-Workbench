@@ -48,7 +48,10 @@ $(BINDIR)/rcomp: src/rcomp.c | $(BINDIR)
 	$(CC) $(CFLAGS) $< $(shell $(PKG_CONFIG) --cflags --libs x11 xext xrender xcomposite xdamage xfixes) -lm -o $@
 	chmod +x $@
 
-$(BINDIR)/rezzinstall: src/rezzinstall.c | $(BINDIR)
+src/backend_script.inc: src/rezzinstall-backend.sh
+	awk '{ gsub(/\\/,"\\\\"); gsub(/"/,"\\\""); print "\"" $$0 "\\n\"" }' $< > $@
+
+$(BINDIR)/rezzinstall: src/rezzinstall.c src/backend_script.inc | $(BINDIR)
 	$(CC) $(CFLAGS) $< $(shell $(PKG_CONFIG) --cflags --libs gtk+-3.0) -o $@
 	chmod +x $@
 

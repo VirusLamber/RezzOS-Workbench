@@ -64,7 +64,11 @@ guest with `apk add` and survive reboots.
 
 ### Workbench helpers
 
-The workbench image includes console utilities for development and maintenance:
+The workbench image includes console utilities for development and maintenance.
+To install the *running* system (workbench or live ISO) onto a real disk from
+inside the guest, use `disk-install` — it partitions the target, copies `/`
+and installs GRUB for UEFI or BIOS. The same backend powers the GTK
+`rezzinstall` wizard on the desktop profile.
 
 - `rezzproject` creates C, C++, Rust, Go, Node.js and Python starter projects;
 - `rezzprofile` / `rezztool` install or save repeatable APK package profiles,

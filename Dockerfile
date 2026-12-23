@@ -14,7 +14,7 @@ FROM alpine:3.20
 
 RUN apk add --no-cache \
     bash wget tar make gcc g++ musl-dev zlib-dev cmake git gdb strace \
-    cpio gzip qemu-img e2fsprogs-extra fakeroot qemu-utils \
+    cpio gzip qemu-img e2fsprogs-extra fakeroot \
     linux-headers coreutils findutils diffutils patch sed grep gawk \
     bc perl python3 py3-pip openssl ca-certificates
 

@@ -4,11 +4,13 @@ set -e
 set -u
 
 WORKBENCH=0
+KERNEL_ONLY=0
 for arg in "$@"; do
     case "$arg" in
         --workbench) WORKBENCH=1 ;;
+        --kernel-only) KERNEL_ONLY=1 ;;
         -h|--help)
-            echo "usage: $0 [--workbench]"
+            echo "usage: $0 [--workbench] [--kernel-only]"
             exit 0
             ;;
         *) echo "Unknown option: $arg" >&2; exit 1 ;;
@@ -51,7 +53,12 @@ if [ ! -f "$REPO_DIR/init" ] || [ ! -d "$REPO_DIR/etc" ] || [ ! -d "$REPO_DIR/us
     exit 1
 fi
 
-for cmd in wget tar make gcc cpio gzip qemu-img mkfs.ext4 fakeroot; do
+if [ "$KERNEL_ONLY" = 1 ]; then
+    REQUIRED_CMDS="wget tar xz make gcc cpio gzip"
+else
+    REQUIRED_CMDS="wget tar make gcc cpio gzip qemu-img mkfs.ext4 fakeroot"
+fi
+for cmd in $REQUIRED_CMDS; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
         echo "Missing command: $cmd"
         exit 1
@@ -60,42 +67,54 @@ done
 
 cd "$REPO_DIR"
 
-if [ ! -d "$BUSYBOX_DIR" ]; then
-    step "Downloading BusyBox ${BUSYBOX_VERSION}"
-    if [ ! -f "$CACHE_DIR/busybox-${BUSYBOX_VERSION}.tar.bz2" ]; then
-        wget -q "https://busybox.net/downloads/busybox-${BUSYBOX_VERSION}.tar.bz2" -O "$CACHE_DIR/busybox-${BUSYBOX_VERSION}.tar.bz2"
+if [ "$KERNEL_ONLY" != 1 ]; then
+    if [ ! -d "$BUSYBOX_DIR" ]; then
+        step "Downloading BusyBox ${BUSYBOX_VERSION}"
+        if [ ! -f "$CACHE_DIR/busybox-${BUSYBOX_VERSION}.tar.bz2" ]; then
+            wget -q "https://busybox.net/downloads/busybox-${BUSYBOX_VERSION}.tar.bz2" -O "$CACHE_DIR/busybox-${BUSYBOX_VERSION}.tar.bz2"
+        fi
+        tar -xjf "$CACHE_DIR/busybox-${BUSYBOX_VERSION}.tar.bz2"
     fi
-    tar -xjf "$CACHE_DIR/busybox-${BUSYBOX_VERSION}.tar.bz2"
-fi
 
-step "Building BusyBox"
-cd "$BUSYBOX_DIR"
-if [ ! -f "busybox" ]; then
-    make defconfig
-    sed -i 's/.*CONFIG_STATIC.*/CONFIG_STATIC=y/' .config
-    sed -i 's/CONFIG_TC=y/# CONFIG_TC is not set/' .config
-    sed -i 's/CONFIG_FEATURE_USAGE=y/# CONFIG_FEATURE_USAGE is not set/' .config
-    sed -i 's/CONFIG_FEATURE_VERBOSE_USAGE=y/# CONFIG_FEATURE_VERBOSE_USAGE is not set/' .config
-    sed -i 's/CONFIG_FEATURE_COMPRESS_USAGE=y/# CONFIG_FEATURE_COMPRESS_USAGE is not set/' .config
-    sed -i 's/CONFIG_VI=.*/CONFIG_VI=y/' .config
-    sed -i 's/CONFIG_MKE2FS=y/# CONFIG_MKE2FS is not set/' .config
-    sed -i 's/CONFIG_MKFS_EXT2=y/# CONFIG_MKFS_EXT2 is not set/' .config
-    yes "" | make oldconfig
-    make -j"$JOBS"
+    step "Building BusyBox"
+    cd "$BUSYBOX_DIR"
+    if [ ! -f "busybox" ]; then
+        make defconfig
+        sed -i 's/.*CONFIG_STATIC.*/CONFIG_STATIC=y/' .config
+        sed -i 's/CONFIG_TC=y/# CONFIG_TC is not set/' .config
+        sed -i 's/CONFIG_FEATURE_USAGE=y/# CONFIG_FEATURE_USAGE is not set/' .config
+        sed -i 's/CONFIG_FEATURE_VERBOSE_USAGE=y/# CONFIG_FEATURE_VERBOSE_USAGE is not set/' .config
+        sed -i 's/CONFIG_FEATURE_COMPRESS_USAGE=y/# CONFIG_FEATURE_COMPRESS_USAGE is not set/' .config
+        sed -i 's/CONFIG_VI=.*/CONFIG_VI=y/' .config
+        sed -i 's/CONFIG_MKE2FS=y/# CONFIG_MKE2FS is not set/' .config
+        sed -i 's/CONFIG_MKFS_EXT2=y/# CONFIG_MKFS_EXT2 is not set/' .config
+        yes "" | make oldconfig
+        make -j"$JOBS"
+    fi
+    make install
+    cd "$REPO_DIR"
 fi
-make install
-cd "$REPO_DIR"
 
 printf "Download RezzOS kernel? (y/n): "
-read -r ans
+if [ -t 0 ] && [ -z "${KERNEL_DOWNLOAD:-}" ]; then
+    read -r ans
+else
+    # Non-interactive (CI, pipes): default to downloading unless overridden.
+    ans=${KERNEL_DOWNLOAD:-y}
+    echo "$ans"
+fi
 case "$ans" in
     y|Y)
-        echo "Downloading..."
-        mkdir -p "$REPO_DIR"
-        wget -P "$REPO_DIR/" "https://github.com/Rezzev/RezzOS/releases/download/1.75/bzImage" || {
-            echo "Error: Failed to download bzImage."
-            exit 1
-        }
+        if [ "$KERNEL_ONLY" = 1 ] && [ -f "$REPO_DIR/bzImage" ] && [ "${FORCE_REBUILD_KERNEL:-0}" = "1" ]; then
+            echo "Skipped (kernel is rebuilt from source)."
+        else
+            echo "Downloading..."
+            mkdir -p "$REPO_DIR"
+            wget -P "$REPO_DIR/" "https://github.com/Rezzev/RezzOS/releases/download/1.75/bzImage" || {
+                echo "Error: Failed to download bzImage."
+                exit 1
+            }
+        fi
         ;;
     n|N)
         echo "Skipped."
@@ -177,6 +196,12 @@ KCONF
     cd "$REPO_DIR"
 fi
 
+if [ "$KERNEL_ONLY" = 1 ]; then
+    log "Kernel-only build done: bzImage"
+    ls -la bzImage
+    exit 0
+fi
+
 step "Assembling rootfs"
 rm -f "$ROOTFS_DIR/usr/bin/font" "$ROOTFS_DIR/usr/bin/rezzfont" "$ROOTFS_DIR/bin/font" "$ROOTFS_DIR/bin/rezzfont" 2>/dev/null || true
 [ -d "$ROOTFS_DIR/etc" ] && chmod -R u+w "$ROOTFS_DIR/etc" 2>/dev/null || true
@@ -190,11 +215,7 @@ mkdir -p dev proc sys tmp mnt/disk var/log lib usr/lib usr/share/terminfo
 mkdir -p etc/runit/runsvdir/default
 mkdir -p boot
 rm -f boot/rootfs.cpio.gz
-if [ "$WORKBENCH" != 1 ]; then
-    cp "$REPO_DIR/bzImage" boot/ 2>/dev/null || true
-else
-    rm -f boot/bzImage
-fi
+cp -f "$REPO_DIR/bzImage" boot/ 2>/dev/null || true
 chmod +x init
 
 
@@ -219,14 +240,16 @@ MAIN_PACKAGES="ca-certificates-20261020-r0.apk libeconf-0.6.3-r0.apk zstd-libs-1
 COMM_GUI="mtdev-1.1.6-r3.apk libinput-libs-1.25.0-r0.apk xorg-server-common-21.1.14-r0.apk xrdb-1.2.2-r0.apk jwm-2.4.3-r0.apk libevdev-1.13.1-r0.apk setxkbmap-1.3.4-r0.apk xinit-1.4.2-r1.apk libxcvt-0.1.2-r0.apk xmodmap-1.0.11-r1.apk xorg-server-21.1.14-r0.apk xf86-video-fbdev-0.5.0-r6.apk xf86-video-vesa-2.6.0-r4.apk librsvg-2.58.5-r0.apk xauth-1.1.3-r0.apk xf86-input-libinput-1.4.0-r1.apk libxfont2-2.0.6-r4.apk"
 COMMUNITY_PACKAGES="runit-2.1.2-r7.apk neatvi-15-r0.apk sudo-1.9.15_p5-r0.apk iwd-2.17-r0.apk exfatprogs-1.2.2-r0.apk "
 EDGE_COMMUNITY_PACKAGES="gtksourceview-3.24.11-r5.apk"
-FIRMWARE_PACKAGES="linux-firmware-ath10k-20240811-r0.apk linux-firmware-rtlwifi-20240811-r0.apk"
+FIRMWARE_PACKAGES="linux-firmware-ath10k-20240811-r0.apk linux-firmware-rtlwifi-20240811-r0.apk linux-firmware-brcm-20240811-r0.apk linux-firmware-ath11k-20240811-r0.apk linux-firmware-mediatek-20240811-r0.apk linux-firmware-intel-20240811-r0.apk"
+# Workbench stays leaner: common Wi-Fi firmware (Broadcom/Qualcomm/MediaTek/Intel).
+FIRMWARE_PACKAGES_WORKBENCH="linux-firmware-brcm-20240811-r0.apk linux-firmware-ath11k-20240811-r0.apk linux-firmware-mediatek-20240811-r0.apk linux-firmware-intel-20240811-r0.apk"
 
 if [ "$WORKBENCH" = 1 ]; then
     MAIN_GUI=""
     COMM_GUI=""
     EDGE_COMMUNITY_PACKAGES=""
     MAIN_PACKAGES=$(printf '%s\n' $MAIN_PACKAGES | grep -vE '^(grub|grub-bios|grub-efi|syslinux)-' | tr '\n' ' ')
-    FIRMWARE_PACKAGES=""
+    FIRMWARE_PACKAGES="$FIRMWARE_PACKAGES_WORKBENCH"
 fi
 
 fetch_missing_apk() {
@@ -348,7 +371,7 @@ if [ -f sbin/apk.static ]; then
     if [ "$WORKBENCH" = 1 ]; then
         log "Installing workbench toolchain + minimal X desktop"
         rm -f "$ROOTFS_DIR/usr/bin/ssh"
-        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X http://dl-cdn.alpinelinux.org/alpine/v3.20/main -X http://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add gcc musl-dev zlib-dev make git openssh helix xorg-server jwm xinit xauth setxkbmap xf86-video-vesa font-dejavu udev xf86-input-libinput libx11-dev libxft-dev libxcomposite-dev tar libc6-compat libstdc++ bluez picom
+        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X http://dl-cdn.alpinelinux.org/alpine/v3.20/main -X http://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add gcc musl-dev zlib-dev make git openssh helix xorg-server jwm xinit xauth setxkbmap xf86-video-vesa font-dejavu udev xf86-input-libinput libx11-dev libxft-dev libxcomposite-dev libxdamage-dev tar libc6-compat libstdc++ bluez picom grub grub-bios grub-efi
         : > "$ROOTFS_DIR/etc/workbench"
     else
         fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X http://dl-cdn.alpinelinux.org/alpine/v3.20/main -X http://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add feh scrot zenity helix rofi menu-cache gvfs gcc dillo dunst
@@ -367,6 +390,13 @@ rm -f "$ROOTFS_DIR/usr/bin/font" "$ROOTFS_DIR/usr/bin/rezzfont" "$ROOTFS_DIR/bin
 cp -a "$REPO_DIR/usr/"* "$ROOTFS_DIR/usr/" 2>/dev/null || true
 cp -a "$REPO_DIR/etc/"* "$ROOTFS_DIR/etc/" 2>/dev/null || true
 [ -d "$REPO_DIR/root" ] && cp -a "$REPO_DIR/root/"* "$ROOTFS_DIR/root/" 2>/dev/null || true
+
+# Installer backend shared by the GTK rezzinstall and the disk-install CLI.
+mkdir -p "$ROOTFS_DIR/usr/share/rezzos"
+if [ -f "$REPO_DIR/src/rezzinstall-backend.sh" ]; then
+    cp -f "$REPO_DIR/src/rezzinstall-backend.sh" "$ROOTFS_DIR/usr/share/rezzos/rezzinstall-backend.sh"
+    chmod 755 "$ROOTFS_DIR/usr/share/rezzos/rezzinstall-backend.sh"
+fi
 
 for f in "$ROOTFS_DIR"/usr/bin/* "$ROOTFS_DIR"/usr/sbin/*; do
     [ -L "$f" ] && continue
@@ -451,6 +481,10 @@ fi
 
 
 if [ "$WORKBENCH" != 1 ] && [ -f "$REPO_DIR/src/rezzinstall.c" ]; then
+    if [ -f "$REPO_DIR/src/rezzinstall-backend.sh" ]; then
+        awk '{ gsub(/\\/,"\\\\"); gsub(/"/,"\\\""); print "\"" $0 "\\n\"" }' \
+            "$REPO_DIR/src/rezzinstall-backend.sh" > "$REPO_DIR/src/backend_script.inc"
+    fi
     if pkg-config --exists gtk+-3.0 2>/dev/null; then
         log "Compiling installer"
         gcc -O2 -Wall -Wextra "$REPO_DIR/src/rezzinstall.c" \

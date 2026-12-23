@@ -26,6 +26,7 @@
 | Command | Description                                                                                   |
 |---------|-----------------------------------------------------------------------------------------------|
 | `rezzinstall` / `install-rezzos` | Graphical GTK3 installer to install RezzOS onto disk/SSD with initial setup (desktop profile only) |
+| `disk-install [--disk DEV] [--root PART --data PART] [--hostname H] [--user U] [--keymap us,ru] [--font F] [--yes]` | CLI installer: partitions the target disk, copies the running system and installs GRUB (UEFI/BIOS). Works on the workbench image and the live ISO; passwords are prompted, everything else has flags/defaults. Backend: `/usr/share/rezzos/rezzinstall-backend.sh` |
 | `rezzconfig` / `config` | Graphical GTK3 control center & system configuration (desktop profile only)                   |
 | `rezzkeymap [set\|ru\|us]` | Keyboard & language layout switcher (RU/EN, toggle hotkeys)                                   |
 | `rezzuser` | User management utility (add, remove, passwd, lock, groups)                                   |

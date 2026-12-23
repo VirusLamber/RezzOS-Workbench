@@ -6,9 +6,11 @@ linux-*/
 busybox-*/
 tmp/
 _install/
+src/backend_script.inc
 bzImage
 rezzos.iso
 *.qcow2
+.rezz-snapshots/
 
 # build.sh downloads everything here: kernel and busybox tarballs, Alpine
 # packages, and the prebuilt rezz-utils binaries (rezzpad-musl, rezzview-musl,

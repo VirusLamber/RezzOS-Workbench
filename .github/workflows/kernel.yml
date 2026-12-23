@@ -1,0 +1,30 @@
+name: kernel
+
+# Manual-only: rebuilding the kernel takes ~30-60 min on a hosted runner.
+# Run from Actions -> kernel -> Run workflow, then download the bzImage
+# artifact and place it in the repo root (it is gitignored on purpose).
+on:
+  workflow_dispatch:
+
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install kernel build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bc bison flex libssl-dev libelf-dev \
+            wget xz-utils cpio gzip make
+
+      - name: Build kernel from kernel.config
+        run: env FORCE_REBUILD_KERNEL=1 KERNEL_DOWNLOAD=n ./build.sh --kernel-only
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bzImage
+          path: bzImage
+          retention-days: 30
