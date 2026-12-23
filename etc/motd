@@ -1,4 +1,5 @@
 
  Type 'help' or 'config' to launch the Control Center.
- Before using pkg, enter 'pkg update'
+ Packages: 'pkg update', then 'pkg install <name>' ('pkg help')
+ If packages fail to download: 'pkg doctor'
  For start GUI - 'startx'.

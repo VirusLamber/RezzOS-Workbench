@@ -51,8 +51,8 @@ RezzOS-Workbench adds a console-first developer profile built with:
 It needs `e2fsprogs`, `fakeroot` and `qemu-img` in addition to the normal build
 dependencies, because it also produces a persistent ext4 disk image:
 
-- `bzImage` and `rootfs.cpio.gz` — the kernel and the ~152 MB live RAM
-  image (minimal X stack, JWM desktop, and the base workbench toolchain).
+- `bzImage` and `rootfs.cpio.gz` — the kernel and the ~366 MB compressed live
+  RAM image (minimal X stack, JWM desktop, and the base workbench toolchain).
 - `disk.qcow2` — a 5 GB ext4 root built from that rootfs and booted as
   `/dev/vda` with no initrd. Every clean workbench build recreates this disk, so
   back it up first if you installed extra packages in the guest.
@@ -60,7 +60,7 @@ dependencies, because it also produces a persistent ext4 disk image:
 Run it with `./start-workbench.sh --daemon` (see the top-level README for VNC,
 SSH, WSL and persistence notes). The launcher boots `disk.qcow2`; extra
 languages such as `g++`, Node.js, Rust, Go and pip can be installed on the
-guest with `apk add` and survive reboots.
+guest with `pkg install` and survive reboots.
 
 ### Workbench helpers
 
@@ -76,9 +76,9 @@ and installs GRUB for UEFI or BIOS. The same backend powers the GTK
 - `rezzbackup` prepares the `.rezz/{backups,exports,projects,logs}` workspace,
   archives `/etc`, `/root`, `/home` and the package manifest, and exports a
   reproducible toolchain bundle;
-- `rezzpkg` reports package index status and wraps common `apk` operations;
-- `rpack` (aliases `rp` and `pkg`) is the RezzOS package command: install/remove/upgrade,
-  local `.apk` files, repository management and index status;
+- `pkg` (aliases `rpack`, `rp`, `rezzpkg`) is the RezzOS package command:
+  index status, update, install/remove/upgrade, search/info/depends, local
+  `.apk` files, repository management, cache cleaning and `pkg doctor`;
 - `rezzdoctor --fix/--json/--verbose` checks health and applies safe repairs;
 - `rezznet`, `rezzlog`, `rezzmux` and `rezzmenu` cover diagnostics, logs, tmux
   layouts and common command discovery;

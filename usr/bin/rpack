@@ -19,7 +19,7 @@ APK_BIN=${APK_BIN:-apk}
 
 usage() {
     cat <<'EOF'
-rpack - RezzOS package manager (aliases: rp, pkg)
+rpack - RezzOS package manager (aliases: pkg, rp, rezzpkg)
 
 usage:
   rpack                    show repository/index status (default)
@@ -35,14 +35,17 @@ usage:
   rpack repo list          show configured repositories
   rpack repo add <url>     add a repository (Alpine v3.20 main/community style)
   rpack repo remove <url>  remove a repository
+  rpack doctor             check apk, repos, DNS, indexes and connectivity
   rpack clean              clean cached package downloads
   rpack help               this text
 
 examples:
-  rpack install htop
-  rpack install ./downloads/htop-3.3.0-r0.apk
-  rpack search browser
-  rpack repo add https://dl-cdn.alpinelinux.org/alpine/v3.21/main
+  pkg update
+  pkg install htop
+  pkg install ./downloads/htop-3.3.0-r0.apk
+  pkg search browser
+  pkg doctor
+  pkg repo add https://dl-cdn.alpinelinux.org/alpine/v3.21/main
 EOF
 }
 
@@ -111,7 +114,12 @@ cmd_status() {
 
 cmd_update() {
     need_apk
-    "$APK_BIN" update || return $?
+    "$APK_BIN" update
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+        printf '\nrpack: update failed. Run "pkg doctor" to check DNS, repositories and indexes.\n' >&2
+        return "$rc"
+    fi
     printf '\n'
     cmd_status
 }
@@ -134,11 +142,21 @@ cmd_install() {
         fi
     done
     rc=0
-    # shellcheck disable=SC2086
-    [ -n "${repo_args# }" ] && "$APK_BIN" add $repo_args || rc=$?
-    # shellcheck disable=SC2086
-    [ -n "${local_args# }" ] && "$APK_BIN" add --allow-untrusted $local_args || rc=$?
-    return $rc
+    if [ -n "${repo_args# }" ]; then
+        # shellcheck disable=SC2086
+        "$APK_BIN" add $repo_args || rc=$?
+    fi
+    if [ -n "${local_args# }" ]; then
+        # shellcheck disable=SC2086
+        "$APK_BIN" add --allow-untrusted $local_args || rc=$?
+    fi
+    if [ "$rc" -ne 0 ]; then
+        if [ -n "${repo_args# }" ]; then
+            printf '\nrpack: install failed. Run "pkg doctor" to check DNS, repositories and indexes.\n' >&2
+        fi
+        return "$rc"
+    fi
+    return 0
 }
 
 cmd_remove() {
@@ -245,6 +263,151 @@ cmd_clean() {
     fi
 }
 
+cmd_doctor() {
+    fails=0
+    warns=0
+
+    doc_ok() {
+        printf '  %s[ OK ]%s %s\n' "$GREEN" "$NC" "$*"
+    }
+    doc_warn() {
+        printf '  %s[WARN]%s %s\n' "$YELLOW" "$NC" "$*"
+        warns=$((warns + 1))
+    }
+    doc_fail() {
+        printf '  %s[FAIL]%s %s\n' "$RED" "$NC" "$*"
+        fails=$((fails + 1))
+    }
+
+    printf '%sPackage manager doctor%s\n' "$BOLD" "$NC"
+
+    if command -v "$APK_BIN" >/dev/null 2>&1; then
+        doc_ok "apk: $(command -v "$APK_BIN")"
+    else
+        doc_fail "apk is not installed"
+    fi
+
+    repo_count=0
+    first_repo=
+    first_host=
+    if [ -r "$REPOS" ]; then
+        while IFS= read -r line; do
+            case "$line" in ''|\#*) continue ;; esac
+            repo_count=$((repo_count + 1))
+            [ -n "$first_repo" ] || first_repo=$line
+        done < "$REPOS"
+    fi
+    if [ "$repo_count" -gt 0 ]; then
+        doc_ok "repositories: $repo_count configured in $REPOS"
+        case "$first_repo" in
+            http://*|https://*)
+                first_host=$(printf '%s\n' "$first_repo" | \
+                    sed -e 's#^[A-Za-z][A-Za-z0-9+.-]*://##' \
+                        -e 's#/.*##' -e 's#^.*@##' -e 's#:[0-9]*$##')
+                ;;
+        esac
+    else
+        doc_fail "no repositories configured in $REPOS"
+    fi
+
+    if [ -r /etc/resolv.conf ] && grep -q '^[[:space:]]*nameserver[[:space:]]' /etc/resolv.conf; then
+        ns_count=$(grep -c '^[[:space:]]*nameserver[[:space:]]' /etc/resolv.conf 2>/dev/null || true)
+        doc_ok "DNS resolver: $ns_count nameserver(s) in /etc/resolv.conf"
+    else
+        doc_fail "no nameserver in /etc/resolv.conf (check DNS with: rezznet all)"
+    fi
+
+    idx_count=0
+    total=0
+    newest=0
+    age=0
+    for f in "$CACHE"/APKINDEX*; do
+        [ -e "$f" ] && [ -f "$f" ] || continue
+        idx_count=$((idx_count + 1))
+        size=$(wc -c < "$f" 2>/dev/null | tr -d ' ')
+        [ -n "$size" ] || size=0
+        total=$((total + size))
+        mt=$(stat -c '%Y' "$f" 2>/dev/null || echo 0)
+        [ "$mt" -gt "$newest" ] 2>/dev/null && newest=$mt
+    done
+    if [ "$idx_count" -eq 0 ]; then
+        doc_warn "no cached package indexes (run: pkg update)"
+    else
+        age_s=
+        if [ "$newest" -gt 0 ] 2>/dev/null; then
+            now=$(date +%s 2>/dev/null || echo 0)
+            age=$((now - newest))
+            [ "$age" -lt 0 ] && age=0
+            if [ "$age" -lt 3600 ]; then age_s="$((age / 60))m ago"
+            elif [ "$age" -lt 86400 ]; then age_s="$((age / 3600))h ago"
+            else age_s="$((age / 86400))d ago"; fi
+        fi
+        if [ -n "$age_s" ]; then
+            doc_ok "index cache: $idx_count files, $total bytes (newest $age_s)"
+        else
+            doc_ok "index cache: $idx_count files, $total bytes"
+        fi
+        if [ "$age" -gt 604800 ] 2>/dev/null; then
+            doc_warn "package indexes are older than 7 days (run: pkg update)"
+        fi
+    fi
+
+    if [ -s /etc/ssl/certs/ca-certificates.crt ] || [ -s /etc/ssl/cert.pem ]; then
+        doc_ok "CA certificates are present"
+    else
+        doc_warn "CA certificate bundle not found (HTTPS downloads may fail)"
+    fi
+
+    if [ -n "$first_host" ]; then
+        if command -v nslookup >/dev/null 2>&1; then
+            if command -v timeout >/dev/null 2>&1; then
+                timeout 5 nslookup "$first_host" >/dev/null 2>&1
+            else
+                nslookup "$first_host" >/dev/null 2>&1
+            fi
+            rc=$?
+            if [ "$rc" -eq 0 ]; then
+                doc_ok "DNS lookup works: $first_host"
+            else
+                doc_fail "cannot resolve $first_host (check: rezznet dns $first_host)"
+            fi
+        else
+            doc_warn "nslookup not installed; skipped DNS lookup test"
+        fi
+
+        if command -v wget >/dev/null 2>&1; then
+            repo_url=${first_repo%/}
+            url="$repo_url/x86_64/APKINDEX.tar.gz"
+            if command -v timeout >/dev/null 2>&1; then
+                timeout 10 wget -q --spider "$url" >/dev/null 2>&1
+            else
+                wget -q --spider "$url" >/dev/null 2>&1
+            fi
+            rc=$?
+            if [ "$rc" -eq 0 ]; then
+                doc_ok "repository reachable: $repo_url"
+            else
+                doc_fail "cannot reach repository: $repo_url (check: rezznet http $repo_url/)"
+            fi
+        else
+            doc_warn "wget not installed; skipped repository reachability test"
+        fi
+    fi
+
+    printf '\n'
+    if [ "$fails" -gt 0 ]; then
+        printf '%srpack doctor: %s failure(s), %s warning(s).%s\n' "$RED" "$fails" "$warns" "$NC" >&2
+        printf 'Try:\n  rezznet all\n  pkg update\n' >&2
+        return 1
+    fi
+    if [ "$warns" -gt 0 ]; then
+        printf '%srpack doctor: ready with %s warning(s).%s\n' "$YELLOW" "$warns" "$NC"
+    else
+        printf '%srpack doctor: package manager looks healthy.%s\n' "$GREEN" "$NC"
+    fi
+    return 0
+}
+
 cmd=${1:-status}
 [ $# -gt 0 ] && shift
 
@@ -260,6 +423,7 @@ case "$cmd" in
     list|installed|ls) cmd_list "${1:-}" ;;
     world) cmd_world ;;
     repo|repos) cmd_repo "$@" ;;
+    doctor|check) cmd_doctor ;;
     clean) cmd_clean ;;
     help|-h|--help) usage ;;
     *) die "unknown command: $cmd (see rpack help)" ;;

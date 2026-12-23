@@ -30,7 +30,7 @@ alias netcheck='rezznet all'
 alias netdiag='rezznet'
 alias backup='rezzbackup'
 alias profiles='rezzprofile'
-alias pkgs='rezzpkg'
+alias pkgs='pkg'
 alias logs='rezzlog'
 
 if [ -f /etc/workbench ] && [ -x /usr/bin/rezzbench ]; then

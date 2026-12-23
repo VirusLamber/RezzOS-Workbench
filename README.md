@@ -17,7 +17,7 @@
 
 ```sh
 git clone https://github.com/VirusLamber/RezzOS-Workbench && cd RezzOS-Workbench
-./start-workbench.sh --daemon     # boots the VM, VNC on :5901
+./start-workbench.sh --daemon --vnc   # boots the VM, VNC on :5901
 ```
 
 Open `http://localhost:6080/vnc.html` (or any VNC client on `127.0.0.1:5901`),
@@ -38,24 +38,25 @@ VS Code Remote-SSH works out of the box: connect to `localhost:2222`
 A minimalist, persistent **programming workstation** forked from
 [Rezzev/RezzOS](https://github.com/Rezzev/RezzOS). Same Linux 6.6.40 kernel,
 BusyBox, musl, runit and apk base — with a `--workbench` build profile that
-strips the desktop, keeps the image small (~127 MB compressed) and boots a real
-ext4 root from `disk.qcow2` so installed packages and your files survive
-reboots.
+replaces the full desktop stack with a compact JWM session, keeps the image
+lean (~366 MB compressed rootfs / ~394 MB ISO) and boots a real ext4 root from
+`disk.qcow2` so installed packages and your files survive reboots.
 
 ## What the workbench profile gives you
 
-- **Console-first OS** — no Xorg/GTK/mesa/browser stack. The VGA console is
-  available locally or in the browser through VNC/noVNC.
+- **Compact desktop + console-first workflow** — a lightweight JWM/Xorg
+  session (solid background, task list, clock) alongside the VGA, serial and
+  SSH consoles; no browser, office suite or heavy GTK/mesa stack.
 - **Base toolchain in the image** — `gcc`, `musl-dev`, `make`, `cmake`, `git`,
   `gdb`, `strace`, `helix`, `openssh`, `apk` and Python 3.12.
 - **Persistent root on `disk.qcow2`** — a 5 GB ext4 filesystem booted as
   `root=/dev/vda rw rootfstype=ext4 rootwait init=/init`, with no initrd. Every
-  change in `/etc`, `/root`, `/home`, `/usr` and every `apk add` is kept across
-  reboots.
+  change in `/etc`, `/root`, `/home`, `/usr` and every `pkg install` (or `apk
+  add`) is kept across reboots.
 - **Extra languages on the disk** — this workbench's `disk.qcow2` already has
   `g++`, Node.js + npm, Rust + Cargo, Go and `pip` installed. A fresh
   `./build.sh --workbench` builds the disk with just the base toolchain; install
-  extra tools on the running guest with `apk add` and they persist.
+  extra tools on the running guest with `pkg install` and they persist.
 - **SSH** — host `127.0.0.1:2222` is forwarded to guest `sshd` (OpenSSH).
 - **9p host share** — the directory you start the launcher from is mounted at
   `/mnt/host` in the guest (read/write).
@@ -79,9 +80,12 @@ reboots.
 From a fresh build, install the optional toolchains onto the persistent disk:
 
 ```sh
-apk update
-apk add --no-cache g++ nodejs npm rust cargo go py3-pip
+pkg update
+pkg install g++ nodejs npm rust cargo go py3-pip
 ```
+
+`pkg` is the unified RezzOS package command (`rpack`, `rp` and `rezzpkg` are
+aliases); the same operations still work through low-level `apk` if needed.
 
 The workbench builders are cached under `dl_cache/`; rebuilding after a clean
 checkout re-downloads only missing pieces.
@@ -113,12 +117,15 @@ Then from the repository root:
 The build produces:
 
 - `bzImage` — Linux 6.6.40 kernel.
-- `rootfs.cpio.gz` — self-contained live RAM image (~127 MB) with the base
-  console toolchain. Useful for inspection or live boot.
+- `rootfs.cpio.gz` — self-contained live RAM image (~366 MB compressed) with
+  the base workbench toolchain and minimal JWM desktop. Useful for inspection
+  or live boot.
 - `disk.qcow2` — persistent 5 GB ext4 root built from the assembled rootfs.
   **A clean `./build.sh --workbench` recreates it from scratch**, so stop the VM
   and back up `disk.qcow2` first if you want to keep packages installed inside
   the guest.
+- `rezzos.iso` — live BIOS+UEFI ISO (built when `grub-mkrescue` and `xorriso`
+  are installed on the build host).
 
 Boot command line used by the launcher (installed mode):
 
@@ -131,7 +138,8 @@ The plain upstream profile can still be built with `./build.sh`.
 ## Running
 
 ```sh
-./start-workbench.sh --daemon      # start in background
+./start-workbench.sh --daemon --vnc # start in background with VNC/noVNC
+./start-workbench.sh --daemon      # start in background (local window if available)
 ./start-workbench.sh --stop        # power it off
 ./start-workbench.sh --disk-info   # inspect the persistent disk
 ./start-workbench.sh --check       # verify qemu/VNC prerequisites
@@ -234,7 +242,7 @@ Windows `C:` path.
 - `rezzdesk [clock|tasks|procs|tz]` — terminal side of the workbench desktop
   (JWM, solid background, task list + clock only, no file explorer).
   `rezzdesk` prints what the desktop shows; `rezzdesk tasks` lists the open
-  windows (needs `apk add python3`) and processes; `rezzdesk tz ZONE` sets
+  windows (needs `pkg install python3`) and processes; `rezzdesk tz ZONE` sets
   the clock timezone.
 - `rezzsys [-w [SECONDS]] [--no-color]` — compact system dashboard read
   straight from `/proc`, `df`, `ip` and `ps`: uptime, load, CPU, memory,
@@ -254,8 +262,13 @@ Windows `C:` path.
 - `rezzprofile` / `rezztool` — install repeatable package profiles (`cpp`,
   `web`, `rust`, `go`, `python`, `full-dev`; aliases `c-cpp`, `web-node`, `py`,
   `full`), save the current APK world, and use `load` as an alias for `install`.
-- `rezzpkg` — package index and APK helper: `status`, `update`, `search`,
-  `info`, `add`, `del`, `upgrade`, `installed`, `world`, `clean`.
+- `pkg` (aliases `rpack`, `rp`, `rezzpkg`) — unified RezzOS package manager
+  over `apk`: `pkg update`, `pkg install <name>`, `pkg remove`, `pkg upgrade`,
+  `pkg search`, `pkg info`, `pkg depends`, `pkg list`, `pkg world`, `pkg repo`,
+  `pkg clean` and `pkg doctor`. Everything installs onto the persistent ext4
+  disk and survives reboots. `pkg doctor` checks apk, repositories, DNS,
+  cached indexes, CA certificates and repository reachability. Low-level `apk`
+  remains available underneath.
 - `rezznet` — inspect interfaces, DNS and routes, ping the gateway, check
   HTTP(S) reachability and show or start SSH access (`rezznet ssh`).
 - `rezzlog` — view boot, kernel and runit service logs without journald.
@@ -266,8 +279,6 @@ Windows `C:` path.
   `--verbose`.
 - `/mnt/host` — read/write 9p share of the launcher's working directory.
 - `rezzfetch` (alias `fetch`) — RezzOS system info fetch with a logo panel.
-- `apk add ...` — packages install directly onto the persistent ext4 disk and
-  remain after `reboot` / `--stop` + start.
 
 ### Boot and desktop (workbench)
 
@@ -296,7 +307,7 @@ rsv status gui          # is the desktop running
 rsv restart gui         # restart it after editing /etc/system.jwmrc
 rezzdesk                # clock, session state and open windows
 rezzdesk tasks          # task manager: windows + processes
-rezzdesk tz Asia/Almaty # move the clock (needs: apk add tzdata)
+rezzdesk tz Asia/Almaty # move the clock (needs: pkg install tzdata)
 rezzlogout              # close the session and show the login screen
 /usr/bin/rterm          # the workbench terminal (built from src/rterm.c)
 ```
@@ -321,14 +332,14 @@ Mouse and keyboard in noVNC need two more pieces, both in the workbench image:
   (`/dev/input/event2`), which shows up in `/var/log/Xorg.0.log` as
   `XINPUT: Adding extended input device "QEMU QEMU USB Tablet" (type: MOUSE)`.
 
-On an older image without them: `apk add udev xf86-input-libinput`, start the
-service with `rsv up udev` (or `ln -s /etc/sv/udev /etc/runit/runsvdir/default/udev`),
-then `rsv restart gui`.
+On an older image without them: `pkg install udev xf86-input-libinput`, start
+the service with `rsv up udev` (or `ln -s /etc/sv/udev
+/etc/runit/runsvdir/default/udev`), then `rsv restart gui`.
 
 ### Persistence
 
 Verified on this workbench: files created in `/root`, compiled binaries and
-packages installed with `apk add` (`g++`, Node.js/npm, Rust/Cargo, Go, pip)
+packages installed with `pkg install` (`g++`, Node.js/npm, Rust/Cargo, Go, pip)
 remain present, runnable and importable after a guest reboot and a full VM
 restart. The 5 GB qcow2 image grows sparsely as data is written; `df -h /`
 shows the ext4 filesystem inside.
@@ -339,6 +350,29 @@ Back up the machine by stopping the VM and copying `disk.qcow2`:
 ./start-workbench.sh --stop
 cp disk.qcow2 disk.qcow2.backup
 ```
+
+### If packages won't download
+
+Start with the package doctor:
+
+```sh
+pkg doctor
+pkg update
+pkg install fastfetch
+```
+
+If `pkg doctor` reports a DNS or reachability failure:
+
+```sh
+rezznet all
+rezznet dns dl-cdn.alpinelinux.org
+rezznet http https://dl-cdn.alpinelinux.org/alpine/v3.20/main/
+```
+
+Check that `/etc/resolv.conf` contains a `nameserver` line, inspect
+`/var/log/udhcpc.log` for DHCP and use `rezzlog` for service logs.
+`pkg clean` clears cached downloads. The short troubleshooting checklist is
+in [docs/TROUBLESHOOTING.md](/docs/TROUBLESHOOTING.md).
 
 ### Custom logo in `rezzfetch`
 
@@ -370,7 +404,7 @@ console used by noVNC handles 16-colour SGR (`\033[31m`, `\033[1;36m`, ...) and
 plain ASCII better, so use 16-colour codes or plain ASCII for the console logo.
 
 `fastfetch` is deliberately **not** installed in the image. If you install it
-later (`apk add fastfetch`), the system-wide `/etc/fastfetch/config.jsonc` makes
+later (`pkg install fastfetch`), the system-wide `/etc/fastfetch/config.jsonc` makes
 it show the RezzOS emblem with the small Tux in the upper-left corner (the same
 layout as `rezzfetch`) instead of the default Linux Tux. The config is sized for
 the 80x25 VGA console so nothing wraps; a personal
@@ -380,6 +414,7 @@ the 80x25 VGA console so nothing wraps; a personal
 
 - [PROGRAMS](/docs/COMMANDS.md) — unique programs and commands
 - [BUILD](/docs/BUILD_GUIDE.md) — build guide from source
+- [TROUBLESHOOTING](/docs/TROUBLESHOOTING.md) — package downloads, DNS and network checks
 - [CONTRIBUTING](/docs/CONTRIBUTING.md) — information for contributors
 - [HOW INSTALL](/docs/HOW_INSTALL.md) — installation guide
 - [NUANCES](/docs/NUANCES.md) — usage notes and subtle details

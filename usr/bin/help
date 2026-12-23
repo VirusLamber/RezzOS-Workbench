@@ -10,5 +10,5 @@ printf 'Useful starting points:\n'
 printf '  rezzfetch      system information\n'
 printf '  rezzdoctor     system health check\n'
 printf '  rsv list       services\n'
-printf '  apk --help     packages\n'
+printf '  pkg help       packages\n'
 exit 0

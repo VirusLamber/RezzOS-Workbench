@@ -31,8 +31,8 @@ rezzlog|System info & diagnostics|boot, kernel and runit log viewer
 rezzhw|System info & diagnostics|hardware diagnostics (cpu, mem, pci, net)
 rtop|System info & diagnostics|terminal system monitor
 rsv|Services|runit service manager (list, up, down, enable, log)
-rezzpkg|Packages|package index status and APK helper
-apk|Packages|Alpine package manager (add, del, update, search)
+pkg|Packages|RezzOS package manager: update, install, search, doctor (aliases: rpack, rp, rezzpkg)
+apk|Packages|low-level Alpine package manager (pkg wraps it)
 rezzuser|System & setup|user accounts and passwords
 rezzkeymap|System & setup|keyboard layout (RU/EN) switcher
 rezzwifi|System & setup|Wi-Fi status, scan and connect
@@ -413,26 +413,34 @@ EOF
     under ~/.config/rezzos/profiles and can reproduce the current APK world.
 EOF
         ;;
-    rezzpkg)
-        page rezzpkg "package index status and APK helper"
+    pkg)
+        page pkg "RezzOS package manager"
         cat <<EOF
   ${CYAN}usage${NC}
-    rezzpkg status
-    rezzpkg update
-    rezzpkg search <query>
-    rezzpkg info <package>
-    rezzpkg add <pkg...>
-    rezzpkg del <pkg...>
-    rezzpkg upgrade
-    rezzpkg installed [filter]
-    rezzpkg world
-    rezzpkg clean
+    pkg                      show repository/index status (default)
+    pkg update               refresh package indexes
+    pkg upgrade [pkg...]     upgrade all or selected packages
+    pkg install <pkg...>     install packages or local .apk files
+    pkg remove <pkg...>      remove packages
+    pkg search <query>       search package names and descriptions
+    pkg info <pkg...>        show package metadata
+    pkg depends <pkg>        list package dependencies
+    pkg list [filter]        list explicitly installed packages
+    pkg world                print /etc/apk/world
+    pkg repo list|add|remove manage /etc/apk/repositories
+    pkg doctor               check apk, repos, DNS, indexes and connectivity
+    pkg clean                clean cached package downloads
+
+  ${CYAN}aliases${NC}
+    rpack, rp and rezzpkg are symlinks to the same command. "apk" remains
+    available underneath for low-level Alpine operations.
 
   ${CYAN}notes${NC}
-    Wraps apk and adds a compact index view: repositories from
-    /etc/apk/repositories, cached APKINDEX files with size and age, and the
-    count of explicitly installed packages in /etc/apk/world. Search output is
-    clipped to 80 columns. Run "rezzpkg update" after booting a fresh image.
+    Install local files with "pkg install ./foo.apk". "pkg doctor" checks the
+    apk binary, configured repositories, /etc/resolv.conf, cached APKINDEX
+    files, CA certificates, DNS lookup and repository reachability. Packages
+    install onto the persistent ext4 root and survive reboots. Run
+    "pkg update" after booting a fresh image.
 EOF
         ;;
     rezzports)
@@ -494,9 +502,9 @@ EOF
     left, a task list of the open windows and a clock on the right. There is
     no file explorer, no wallpaper and no launcher.
     rezzdesk is the terminal side of it. The window list needs python3
-    (apk add python3); without it the task view falls back to the process
+    (pkg install python3); without it the task view falls back to the process
     table. The clock follows /etc/timezone, which "rezzdesk tz ZONE" writes
-    together with /etc/localtime (needs tzdata: apk add tzdata).
+    together with /etc/localtime (needs tzdata: pkg install tzdata).
 
   ${CYAN}examples${NC}
     rezzdesk
@@ -624,9 +632,10 @@ EOF
     apk list --installed         what is installed
 
   ${CYAN}notes${NC}
-    In the workbench everything apk installs lands on the persistent ext4
-    root and survives a reboot. Run "apk update" first if the index cache is
-    empty.
+    Low-level Alpine package manager. For normal use prefer "pkg" (aliases
+    rpack, rp, rezzpkg), which wraps apk with index status, repositories,
+    local .apk installs and "pkg doctor". In the workbench everything apk
+    installs lands on the persistent ext4 root and survives a reboot.
 EOF
         ;;
     rezzuser)
@@ -980,6 +989,9 @@ case "$1" in
 esac
 
 NAME=$1
+case "$NAME" in
+    rpack|rp|rezzpkg) NAME=pkg ;;
+esac
 
 if known "$NAME"; then
     show "$NAME"

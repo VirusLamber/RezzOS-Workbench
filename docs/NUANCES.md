@@ -14,6 +14,9 @@ To restore connectivity, you will need to configure the necessary network parame
 
 Please open the configuration tool and enter the required values according to your network environment. After the parameters are set correctly, the system should be able to access the network normally.
 
+For a quick check from the console, run `rezznet all` and `pkg doctor`. If
+packages still fail to download, see `docs/TROUBLESHOOTING.md`.
+
 ---
 
 ## Recommended User Awareness

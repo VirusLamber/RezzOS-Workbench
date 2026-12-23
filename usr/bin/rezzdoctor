@@ -465,7 +465,7 @@ if [ "$WORKBENCH" -eq 1 ]; then
     MISSING_TOOLS=""
     for t in apk rsv rezzbench rezzdoctor rezzhelp rezzgrep rezztodo \
              rezzserve rezzports rezzwatch rezzproject rezzbackup \
-             rezzprofile rezztool rezznet rezzlog rezzmux rezzmenu rezzpkg; do
+             rezzprofile rezztool rezznet rezzlog rezzmux rezzmenu pkg rpack; do
         have "$t" || MISSING_TOOLS="$MISSING_TOOLS $t"
     done
     if [ -n "$MISSING_TOOLS" ]; then
