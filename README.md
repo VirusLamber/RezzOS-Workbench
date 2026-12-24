@@ -5,6 +5,8 @@
 
 # RezzOS-Workbench
 
+**Official website:** [viruslamber.github.io/RezzOS-Workbench](https://viruslamber.github.io/RezzOS-Workbench/)
+
 <p align="center">
   <img src="images/logo.png" alt="RezzOS Workbench logo" width="220">
 </p>
@@ -428,7 +430,7 @@ list and a clock, no file explorer and no wallpaper — started on boot by the
 
 ## Links
 
-- Project website: [VirusLamber.github.io/RezzOS-Workbench](https://viruslamber.github.io/RezzOS-Workbench/) (sources in [`site/`](site/), plain HTML/CSS/JS — no build step)
+- Official website: [viruslamber.github.io/RezzOS-Workbench](https://viruslamber.github.io/RezzOS-Workbench/) (sources in [`site/`](site/), plain HTML/CSS/JS — no build step)
 - Upstream project: [Rezzev/RezzOS](https://github.com/Rezzev/RezzOS)
 - Upstream website: [open](https://rezzev.github.io/RezzOS-web/)
 
