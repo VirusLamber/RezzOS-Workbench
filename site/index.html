@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RezzOS Workbench — a minimal, persistent Linux workstation for developers</title>
+  <meta name="description" content="RezzOS Workbench is a compact, persistent Linux workstation built on Linux 6.6.40, BusyBox, musl, runit and apk. Boot a real ext4 root in QEMU, with a JWM desktop, SSH, VNC/noVNC and a unified pkg package manager.">
+  <meta name="theme-color" content="#08090c">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="RezzOS Workbench">
+  <meta property="og:description" content="A minimal, persistent Linux workstation for developers. Linux 6.6.40, ext4 root, JWM desktop, SSH, VNC/noVNC and pkg.">
+  <meta property="og:url" content="https://viruslamber.github.io/RezzOS-Workbench/">
+  <meta property="og:image" content="https://viruslamber.github.io/RezzOS-Workbench/assets/workbench.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="main.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="release-bar">
+    <div class="container">
+      <a href="https://github.com/VirusLamber/RezzOS-Workbench/releases/tag/v0.1.0-workbench" target="_blank" rel="noopener">
+        <span class="release-bar-tag">New</span>
+        <span>RezzOS Workbench 0.1.0 is available</span>
+        <span class="release-bar-link">View release <span aria-hidden="true">→</span></span>
+      </a>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="RezzOS Workbench home">
+        <picture>
+          <source srcset="assets/logo.webp" type="image/webp">
+          <img src="assets/logo.png" alt="" width="256" height="246">
+        </picture>
+        <span class="brand-text">
+          <span class="brand-name">RezzOS</span>
+          <span class="brand-sub">Workbench</span>
+        </span>
+      </a>
+
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false">
+        <span class="sr-only">Menu</span>
+        <span class="nav-toggle-bars" aria-hidden="true"></span>
+      </button>
+
+      <nav class="site-nav" id="site-nav" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#packages">Packages</a>
+        <a href="#docs">Docs</a>
+        <a href="#community">Community</a>
+        <a class="nav-icon" href="https://github.com/VirusLamber/RezzOS-Workbench" target="_blank" rel="noopener" aria-label="RezzOS Workbench on GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .8a11.3 11.3 0 0 0-3.6 22c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.3 11.3 0 0 0 12 .8Z"/></svg>
+        </a>
+        <a class="nav-cta" href="#download">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/></svg>
+          <span>Download</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="hero-grid-bg" aria-hidden="true"></div>
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="badge">
+            <span class="badge-dot" aria-hidden="true"></span>
+            <span>Linux 6.6.40 · BusyBox · musl · runit · apk</span>
+          </p>
+          <h1>A minimal Linux workstation that <span class="grad">remembers your work.</span></h1>
+          <p class="hero-kicker">RezzOS Workbench 0.1.0</p>
+          <p class="lead">A compact, persistent developer OS for QEMU. Real ext4 root, a lightweight JWM desktop, SSH and a browser console — install packages, compile code and reboot without losing a thing.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#download">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/></svg>
+              <span>Download RezzOS Workbench</span>
+            </a>
+            <a class="btn btn-secondary" href="#docs">
+              <span>Read the documentation</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+            </a>
+          </div>
+          <p class="hero-meta">x86_64 · BIOS + UEFI · GPL-3.0 · Free and open source</p>
+        </div>
+
+        <div class="hero-visual">
+          <div class="vm-card">
+            <div class="vm-bar">
+              <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="vm-title">QEMU · KVM · VNC/noVNC</span>
+              <span class="vm-live"><i aria-hidden="true"></i>LIVE</span>
+            </div>
+            <img src="assets/workbench.webp" width="1600" height="1009" alt="RezzOS Workbench desktop with rterm and rezzfetch windows">
+          </div>
+          <div class="float-pill float-ssh">
+            <span class="pill-key">SSH</span>
+            <code>127.0.0.1:2222</code>
+          </div>
+          <div class="float-pill float-pkg">
+            <span class="pill-key">pkg</span>
+            <code>install fastfetch</code>
+          </div>
+        </div>
+      </div>
+
+      <div class="container">
+        <dl class="hero-stats">
+          <div>
+            <dt>Kernel</dt>
+            <dd>Linux 6.6.40</dd>
+          </div>
+          <div>
+            <dt>Persistent root</dt>
+            <dd>5 GB ext4</dd>
+          </div>
+          <div>
+            <dt>Live rootfs</dt>
+            <dd>~366 MB compressed</dd>
+          </div>
+          <div>
+            <dt>Default VM</dt>
+            <dd>2 GB RAM · 4 vCPUs</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="download">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">Download</p>
+          <h2>Get RezzOS Workbench</h2>
+          <p>Prebuilt images are published on GitHub Releases. Download, unpack and launch — no compilation required.</p>
+        </header>
+
+        <div class="download-grid">
+          <article class="download-card download-card-featured">
+            <div class="download-card-head">
+              <span class="download-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3a9 9 0 0 1 9 9"/></svg>
+              </span>
+              <div>
+                <span class="release-pill">Latest release · v0.1.0-workbench</span>
+                <h3>Live ISO</h3>
+              </div>
+            </div>
+            <p>Bootable x86_64 image with BIOS and UEFI support. Run RezzOS Workbench in QEMU or write it to a USB drive.</p>
+            <ul class="asset-meta">
+              <li><span>File</span><code>rezzos.iso</code></li>
+              <li><span>Size</span><span>177 MB</span></li>
+              <li><span>Boot</span><span>BIOS + UEFI</span></li>
+            </ul>
+            <div class="download-actions">
+              <a class="btn btn-primary" href="https://github.com/VirusLamber/RezzOS-Workbench/releases/download/v0.1.0-workbench/rezzos.iso" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/></svg>
+                <span>Download ISO</span>
+              </a>
+              <a class="text-link" href="https://github.com/VirusLamber/RezzOS-Workbench/releases" target="_blank" rel="noopener">
+                <span>All releases</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+              </a>
+            </div>
+          </article>
+
+          <article class="download-card">
+            <div class="download-card-head">
+              <span class="download-icon icon-cyan" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg>
+              </span>
+              <div>
+                <span class="card-label">Persistent VM bundle</span>
+                <h3>Kernel, disk image &amp; launcher</h3>
+              </div>
+            </div>
+            <p>Everything needed for the persistent workbench: the kernel, a 5 GB ext4 root disk and the host launcher script.</p>
+            <ul class="asset-list">
+              <li><code>bzImage</code><span>Linux kernel · 17.9 MB</span></li>
+              <li><code>disk.qcow2</code><span>5 GB ext4 root · 1.6 GB</span></li>
+              <li><code>start-workbench.sh</code><span>QEMU launcher · 9.6 KB</span></li>
+            </ul>
+            <div class="download-actions">
+              <a class="btn btn-secondary" href="https://github.com/VirusLamber/RezzOS-Workbench/releases/tag/v0.1.0-workbench" target="_blank" rel="noopener">
+                <span>Get VM images</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+              </a>
+            </div>
+          </article>
+
+          <article class="download-card">
+            <div class="download-card-head">
+              <span class="download-icon icon-violet" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8-8 4 4-4 4M14 5l-4 14"/></svg>
+              </span>
+              <div>
+                <span class="card-label">For builders</span>
+                <h3>Build from source</h3>
+              </div>
+            </div>
+            <p>Build the kernel, live rootfs, persistent disk and bootable ISO on Alpine Linux, Docker/Podman or WSL.</p>
+            <div class="code-block">
+              <pre><code>./build.sh --workbench</code></pre>
+              <button class="copy-btn" type="button" data-copy aria-label="Copy command">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                <span data-copy-label>Copy</span>
+              </button>
+            </div>
+            <div class="download-actions">
+              <a class="text-link" href="https://github.com/VirusLamber/RezzOS-Workbench/blob/main/docs/BUILD_GUIDE.md" target="_blank" rel="noopener">
+                <span>Read the build guide</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+              </a>
+            </div>
+          </article>
+        </div>
+
+        <div class="requirements">
+          <div class="requirements-col">
+            <h3>System requirements</h3>
+            <ul class="req-list">
+              <li>x86_64 host with QEMU (<code>qemu-system-x86_64</code>)</li>
+              <li>2 GB RAM and 4 vCPUs by default — configurable with <code>MEM</code> and <code>CPUS</code></li>
+              <li>KVM recommended; multi-core TCG works, including under WSL</li>
+              <li>noVNC + websockify optional for the browser console (any VNC client works too)</li>
+            </ul>
+          </div>
+          <div class="requirements-col note-box">
+            <h3>Before you boot</h3>
+            <p>Default guest accounts are <code>root/rezzos</code> and <code>user/rezzos</code> for local development only. Change them with <code>passwd</code> and keep forwarded ports bound to localhost.</p>
+            <p>The newest fixes land on <code>main</code> first. Build from source, or check the GitHub repository, to track development changes.</p>
+            <p class="release-note">Latest tagged release: <strong>0.1.0</strong> · December 20, 2026 · GPL-3.0</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">Why RezzOS Workbench</p>
+          <h2>Small, fast, and built to persist</h2>
+          <p>A complete environment for development and diagnostics without a heavy desktop, a browser stack, or unnecessary dependencies.</p>
+        </header>
+
+        <div class="feature-grid">
+          <article class="card">
+            <div class="card-icon icon-orange">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>
+            </div>
+            <h3>Persistent ext4 root</h3>
+            <p>A real 5 GB disk in <code>disk.qcow2</code>. Installed packages, project files and changes in <code>/etc</code> survive reboots and full VM restarts.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon icon-red">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+            </div>
+            <h3>Compact JWM desktop</h3>
+            <p>Xorg, JWM, a taskbar and clock, plus the <code>rterm</code> terminal. Use the VGA console, SSH or VNC/noVNC — no browser or office suite required.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon icon-green">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4m8-8 4 4-4 4M14 5l-4 14"/></svg>
+            </div>
+            <h3>Developer toolchain included</h3>
+            <p>GCC, make, CMake, git, gdb, strace, Helix, OpenSSH and Python 3.12 in the image. The workbench disk also includes g++, Node.js, Rust, Go and pip.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon icon-cyan">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3m8-12h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-3M9 12h6"/></svg>
+            </div>
+            <h3>SSH and a 9p host share</h3>
+            <p>SSH is forwarded to <code>localhost:2222</code>, and the directory you launch from is mounted at <code>/mnt/host</code> — ready for VS Code Remote-SSH.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon icon-violet">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 21h10M9 8l3 2.5L15 8v5H9V8Z"/></svg>
+            </div>
+            <h3>VNC/noVNC and WSL</h3>
+            <p>Open the desktop in a browser or any VNC client. The launcher works with KVM and multi-core TCG, including under WSL.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon icon-yellow">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg>
+            </div>
+            <h3>One package command</h3>
+            <p><code>pkg</code> handles updates, installs, searches, repositories and diagnostics. <code>rpack</code>, <code>rp</code> and <code>rezzpkg</code> are aliases; <code>apk</code> stays available.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="screenshots">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">Screenshots</p>
+          <h2>Inside the workstation</h2>
+          <p>A compact desktop, a real terminal and focused tools for everyday development and system diagnostics.</p>
+        </header>
+
+        <div class="showcase-grid">
+          <figure class="shot">
+            <div class="shot-bar">
+              <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span>JWM desktop · rterm · rezzfetch</span>
+            </div>
+            <img src="assets/workbench.webp" width="1600" height="1009" loading="lazy" alt="rezzfetch and fastfetch windows on the RezzOS Workbench desktop">
+            <figcaption>RezzOS Workbench running in QEMU: JWM desktop, rterm and system fetch.</figcaption>
+          </figure>
+
+          <div class="tool-list">
+            <article class="tool-row">
+              <code>rezzhelp</code>
+              <div>
+                <h3>Offline command reference</h3>
+                <p>All built-in commands by category, with detailed pages and search — no network needed.</p>
+              </div>
+            </article>
+            <article class="tool-row">
+              <code>rezzfetch</code>
+              <div>
+                <h3>System fetch</h3>
+                <p>System information with the RezzOS logo and support for your own custom logo.</p>
+              </div>
+            </article>
+            <article class="tool-row">
+              <code>rezznet</code>
+              <div>
+                <h3>Network and DNS</h3>
+                <p>Interfaces, routes, DNS, ping, HTTP(S) checks and SSH connection info.</p>
+              </div>
+            </article>
+            <article class="tool-row">
+              <code>rezzdoctor</code>
+              <div>
+                <h3>System diagnostics</h3>
+                <p>Checks disks, host share, toolchain, services and indexes, with safe repairs via <code>--fix</code>.</p>
+              </div>
+            </article>
+            <article class="tool-row">
+              <code>pkg</code>
+              <div>
+                <h3>Packages</h3>
+                <p>A unified interface over apk: index updates, installs, repositories and <code>pkg doctor</code>.</p>
+              </div>
+            </article>
+            <article class="tool-row">
+              <code>rezzproject</code>
+              <div>
+                <h3>Project templates</h3>
+                <p>Starters for C, C++, Rust, Go, Node.js and Python with build, test and run tasks.</p>
+              </div>
+            </article>
+            <article class="tool-row">
+              <code>rezzbackup</code>
+              <div>
+                <h3>Backups and toolchain export</h3>
+                <p>Archives <code>/etc</code>, <code>/root</code> and <code>/home</code>, records package manifests and exports a reproducible environment.</p>
+              </div>
+            </article>
+            <article class="tool-row">
+              <code>rezzmux</code>
+              <div>
+                <h3>tmux development layout</h3>
+                <p>A ready-made session with shell, dashboard, logs and a free pane.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="quickstart">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">Quick start</p>
+          <h2>From download to desktop in three steps</h2>
+          <p>Unpack the release files or clone the repository, start the VM, then connect over noVNC or SSH.</p>
+        </header>
+
+        <div class="steps-grid">
+          <article class="step-card">
+            <span class="step-num">01</span>
+            <h3>Clone and launch</h3>
+            <p>The launcher detects KVM or TCG, mounts the current directory at <code>/mnt/host</code> and forwards SSH automatically.</p>
+            <div class="code-block">
+              <pre><code>git clone https://github.com/\
+VirusLamber/RezzOS-Workbench
+cd RezzOS-Workbench
+./start-workbench.sh --daemon --vnc</code></pre>
+              <button class="copy-btn" type="button" data-copy aria-label="Copy command">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                <span data-copy-label>Copy</span>
+              </button>
+            </div>
+          </article>
+
+          <article class="step-card">
+            <span class="step-num">02</span>
+            <h3>Connect to the VM</h3>
+            <p>Open the browser console on port 6080 or connect over SSH. The VNC server listens on <code>127.0.0.1:5901</code>.</p>
+            <div class="code-block">
+              <pre><code># noVNC
+http://localhost:6080/vnc.html
+
+# SSH
+ssh -p 2222 user@localhost</code></pre>
+              <button class="copy-btn" type="button" data-copy aria-label="Copy command">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                <span data-copy-label>Copy</span>
+              </button>
+            </div>
+          </article>
+
+          <article class="step-card">
+            <span class="step-num">03</span>
+            <h3>Make it yours</h3>
+            <p>Update package indexes, install what you need and check the environment. Everything stays on disk after a reboot.</p>
+            <div class="code-block">
+              <pre><code>pkg update
+pkg install fastfetch
+pkg doctor</code></pre>
+              <button class="copy-btn" type="button" data-copy aria-label="Copy command">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                <span data-copy-label>Copy</span>
+              </button>
+            </div>
+          </article>
+        </div>
+
+        <div class="callout">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4m0 3h.01M10.3 4.6 2.8 17.5A2 2 0 0 0 4.5 20h15a2 2 0 0 0 1.7-2.5L13.7 4.6a2 2 0 0 0-3.4 0Z"/></svg>
+          <p>The passwords <code>root/rezzos</code> and <code>user/rezzos</code> are development defaults. Change them with <code>passwd</code> in any untrusted environment, and never expose the forwarded ports to the public internet.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="packages">
+      <div class="container package-grid">
+        <div class="package-copy">
+          <p class="eyebrow">Packages &amp; toolchain</p>
+          <h2>One package command, a full developer toolchain</h2>
+          <p class="section-lead"><code>rpack</code> is the main implementation, while <code>pkg</code>, <code>rp</code> and <code>rezzpkg</code> are aliases. Low-level <code>apk</code> is still available whenever you need it.</p>
+          <ul class="check-list">
+            <li>Install, remove, upgrade, search and inspect package dependencies</li>
+            <li>Install local <code>.apk</code> files, manage repositories and clean the package cache</li>
+            <li><code>pkg doctor</code> verifies DNS, indexes, CA certificates and repository reachability</li>
+          </ul>
+          <div class="alias-row">
+            <span>Aliases:</span>
+            <code>pkg</code>
+            <code>rpack</code>
+            <code>rp</code>
+            <code>rezzpkg</code>
+          </div>
+
+          <div class="stack-label">Base toolchain in the image</div>
+          <div class="stack-list" aria-label="Base toolchain versions">
+            <span class="stack-chip"><strong>GCC</strong> 13.2.1</span>
+            <span class="stack-chip"><strong>Python</strong> 3.12.13</span>
+            <span class="stack-chip"><strong>Helix</strong> 24.3</span>
+            <span class="stack-chip"><strong>Git</strong> 2.45.4</span>
+            <span class="stack-chip"><strong>GDB</strong> 14.2</span>
+            <span class="stack-chip"><strong>OpenSSH</strong> 9.7p1</span>
+          </div>
+          <div class="stack-label">Included on the workbench disk</div>
+          <div class="stack-list" aria-label="Workbench disk toolchains">
+            <span class="stack-chip"><strong>g++</strong> 13.2.1</span>
+            <span class="stack-chip"><strong>Node.js</strong> 20.15.1</span>
+            <span class="stack-chip"><strong>Rust</strong> 1.78.0</span>
+            <span class="stack-chip"><strong>Go</strong> 1.22.10</span>
+            <span class="stack-chip"><strong>pip</strong> 24.0</span>
+          </div>
+          <p class="stack-note">A fresh <code>./build.sh --workbench</code> starts with the base toolchain; install additional languages with <code>pkg install</code> and they persist on the disk.</p>
+
+          <a class="text-link" href="https://github.com/VirusLamber/RezzOS-Workbench/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noopener">
+            <span>Troubleshooting: if packages won't download</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+          </a>
+        </div>
+
+        <div class="terminal-card" aria-label="Example output of pkg doctor">
+          <div class="terminal-bar">
+            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span>pkg doctor</span>
+          </div>
+          <pre class="terminal-body"><code><span class="t-prompt">$</span> pkg doctor
+<span class="t-ok">[ OK ]</span> apk: /usr/bin/apk
+<span class="t-ok">[ OK ]</span> repositories: 2 configured in /etc/apk/repositories
+<span class="t-ok">[ OK ]</span> DNS resolver: 1 nameserver(s) in /etc/resolv.conf
+<span class="t-ok">[ OK ]</span> index cache: 4 files, 4643907 bytes
+<span class="t-ok">[ OK ]</span> CA certificates are present
+<span class="t-ok">[ OK ]</span> DNS lookup works: dl-cdn.alpinelinux.org
+<span class="t-ok">[ OK ]</span> repository reachable:
+       https://dl-cdn.alpinelinux.org/alpine/v3.20/main
+
+<span class="t-ok">rpack doctor: package manager looks healthy.</span>
+<span class="t-cursor" aria-hidden="true"></span></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">Documentation &amp; community</p>
+          <h2>Learn, build, and contribute</h2>
+          <p>Full guides and references live in the repository. This site is the quick entry point.</p>
+        </header>
+
+        <div class="docs-grid">
+          <a class="doc-card" href="https://github.com/VirusLamber/RezzOS-Workbench/blob/main/README.md" target="_blank" rel="noopener">
+            <span class="doc-tag">README</span>
+            <h3>Project overview</h3>
+            <p>Features, launching, WSL notes, persistence and custom rezzfetch logos.</p>
+            <span class="doc-arrow" aria-hidden="true">→</span>
+          </a>
+          <a class="doc-card" href="https://github.com/VirusLamber/RezzOS-Workbench/blob/main/docs/COMMANDS.md" target="_blank" rel="noopener">
+            <span class="doc-tag">COMMANDS</span>
+            <h3>Command reference</h3>
+            <p>All built-in utilities, flags and usage examples.</p>
+            <span class="doc-arrow" aria-hidden="true">→</span>
+          </a>
+          <a class="doc-card" href="https://github.com/VirusLamber/RezzOS-Workbench/blob/main/docs/BUILD_GUIDE.md" target="_blank" rel="noopener">
+            <span class="doc-tag">BUILD</span>
+            <h3>Building from source</h3>
+            <p>Dependencies, workbench and desktop profiles, artifacts and snapshots.</p>
+            <span class="doc-arrow" aria-hidden="true">→</span>
+          </a>
+          <a class="doc-card" href="https://github.com/VirusLamber/RezzOS-Workbench/blob/main/docs/HOW_INSTALL.md" target="_blank" rel="noopener">
+            <span class="doc-tag">INSTALL</span>
+            <h3>Installing to disk</h3>
+            <p>Writing the ISO, BIOS/UEFI boot, installation with rezzinstall and disk-install.</p>
+            <span class="doc-arrow" aria-hidden="true">→</span>
+          </a>
+          <a class="doc-card" href="https://github.com/VirusLamber/RezzOS-Workbench/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noopener">
+            <span class="doc-tag">TROUBLESHOOTING</span>
+            <h3>Package downloads &amp; DNS</h3>
+            <p>Use pkg doctor, check DNS, review DHCP logs and test repository reachability.</p>
+            <span class="doc-arrow" aria-hidden="true">→</span>
+          </a>
+          <a class="doc-card" href="https://github.com/VirusLamber/RezzOS-Workbench/blob/main/docs/CONTRIBUTING.md" target="_blank" rel="noopener">
+            <span class="doc-tag">CONTRIBUTING</span>
+            <h3>Contributing</h3>
+            <p>How to propose changes, report bugs and format commits.</p>
+            <span class="doc-arrow" aria-hidden="true">→</span>
+          </a>
+        </div>
+
+        <div class="community-panel" id="community">
+          <div class="community-copy">
+            <p class="eyebrow">Community</p>
+            <h3>Open source, built in the open</h3>
+            <p>RezzOS Workbench is a fork of <a href="https://github.com/Rezzev/RezzOS" target="_blank" rel="noopener">Rezzev/RezzOS</a>, released under GPL-3.0. Contributions, bug reports and testing are welcome.</p>
+          </div>
+          <div class="community-links">
+            <a href="https://github.com/VirusLamber/RezzOS-Workbench" target="_blank" rel="noopener">
+              <strong>GitHub repository</strong>
+              <span>Source code and development</span>
+            </a>
+            <a href="https://github.com/VirusLamber/RezzOS-Workbench/issues" target="_blank" rel="noopener">
+              <strong>Report an issue</strong>
+              <span>Bugs and feature requests</span>
+            </a>
+            <a href="https://github.com/Rezzev/RezzOS" target="_blank" rel="noopener">
+              <strong>Upstream RezzOS</strong>
+              <span>The project this fork is based on</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand-col">
+        <div class="footer-brand">
+          <picture>
+            <source srcset="assets/logo.webp" type="image/webp">
+            <img src="assets/logo.png" alt="" width="256" height="246">
+          </picture>
+          <div>
+            <p class="footer-name">RezzOS Workbench</p>
+            <p class="footer-tagline">A minimal, persistent Linux workstation for developers.</p>
+          </div>
+        </div>
+        <p class="footer-stack">Linux 6.6.40 · BusyBox · musl · runit · apk</p>
+      </div>
+
+      <nav class="footer-col" aria-label="Project">
+        <h3>Project</h3>
+        <a href="#download">Download</a>
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench/releases" target="_blank" rel="noopener">Releases</a>
+      </nav>
+
+      <nav class="footer-col" aria-label="Documentation">
+        <h3>Documentation</h3>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench/blob/main/README.md" target="_blank" rel="noopener">README</a>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench/blob/main/docs/COMMANDS.md" target="_blank" rel="noopener">Commands</a>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench/blob/main/docs/BUILD_GUIDE.md" target="_blank" rel="noopener">Build guide</a>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench/blob/main/docs/HOW_INSTALL.md" target="_blank" rel="noopener">Install guide</a>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noopener">Troubleshooting</a>
+      </nav>
+
+      <nav class="footer-col" aria-label="Community">
+        <h3>Community</h3>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench/blob/main/docs/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
+        <a href="https://github.com/Rezzev/RezzOS" target="_blank" rel="noopener">Upstream RezzOS</a>
+      </nav>
+    </div>
+
+    <div class="container footer-bottom">
+      <p>RezzOS Workbench · GPL-3.0 · A fork of Rezzev/RezzOS</p>
+      <p>Made for developers who like clean systems.</p>
+    </div>
+  </footer>
+</body>
+</html>
