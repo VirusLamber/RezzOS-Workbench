@@ -1,0 +1,26 @@
+Tux 3D model — attribution and license
+======================================
+
+File: tux.glb (in this directory)
+
+Original work:
+  "Tux" by durmieu
+  Source: https://opengameart.org/content/tux
+  License: Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+  License text: https://creativecommons.org/licenses/by/3.0/legalcode
+
+Modified work:
+  Modified by Florian Kothmeier in 2018 for SuperTuxParty
+  Source: https://gitlab.com/SuperTuxParty/SuperTuxParty
+  (plugins/characters/Tux/tux.glb)
+
+Changes made for the RezzOS Workbench 404 page:
+  - Renamed from plugins/characters/Tux/tux.glb to tux.glb.
+  - Scaled, positioned and lit in a Three.js scene.
+  - Played back with existing embedded animations (idle-loop, stun-begin,
+    stun-loop, sad-loop) synced to new procedural props (cable, plug,
+    socket box, sparks and interface screen).
+  - Model texture and geometry were not modified.
+
+The model is distributed under the terms of CC BY 3.0. Attribution is shown
+on the 404 page of RezzOS Workbench.
