@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contributing — RezzOS Workbench</title>
+  <meta name="description" content="How to report bugs, propose changes, test pull requests and contribute to RezzOS Workbench.">
+  <meta name="theme-color" content="#08090c">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RezzOS Workbench">
+  <meta property="og:title" content="Contributing — RezzOS Workbench">
+  <meta property="og:description" content="How to report bugs, propose changes, test pull requests and contribute to RezzOS Workbench.">
+  <meta property="og:url" content="https://viruslamber.github.io/RezzOS-Workbench/docs/contributing.html">
+  <meta property="og:image" content="https://viruslamber.github.io/RezzOS-Workbench/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="RezzOS Workbench — a minimal, persistent Linux workstation">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://viruslamber.github.io/RezzOS-Workbench/assets/og-image.png">
+  <link rel="canonical" href="https://viruslamber.github.io/RezzOS-Workbench/docs/contributing.html">
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+  <link rel="preload" as="image" href="../assets/logo.webp" type="image/webp">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../main.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="release-bar">
+    <div class="container">
+      <a href="https://github.com/VirusLamber/RezzOS-Workbench/releases/tag/v0.2.0-workbench" target="_blank" rel="noopener">
+        <span class="release-bar-tag">New</span>
+        <span>RezzOS Workbench 0.2.0 is available</span>
+        <span class="release-bar-link">View release <span aria-hidden="true">→</span></span>
+      </a>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../index.html" aria-label="RezzOS Workbench home">
+        <picture>
+          <source srcset="../assets/logo.webp" type="image/webp">
+          <img src="../assets/logo.png" alt="" width="256" height="246">
+        </picture>
+        <span class="brand-text">
+          <span class="brand-name">RezzOS</span>
+          <span class="brand-sub">Workbench</span>
+        </span>
+      </a>
+
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false">
+        <span class="sr-only">Menu</span>
+        <span class="nav-toggle-bars" aria-hidden="true"></span>
+      </button>
+
+      <nav class="site-nav" id="site-nav" aria-label="Main navigation">
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#screenshots">Screenshots</a>
+        <a href="../index.html#packages">Packages</a>
+        <a href="../index.html#faq">FAQ</a>
+        <a class="is-active" aria-current="page" href="../docs/index.html">Docs</a>
+        <a href="../index.html#community">Community</a>
+        <a class="nav-icon" href="https://github.com/VirusLamber/RezzOS-Workbench" target="_blank" rel="noopener" aria-label="RezzOS Workbench on GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .8a11.3 11.3 0 0 0-3.6 22c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.3 11.3 0 0 0 12 .8Z"/></svg>
+        </a>
+        <a class="nav-cta" href="../index.html#download">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/></svg>
+          <span>Download</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <p class="eyebrow">Documentation · Contributing</p>
+        <h1>Contributing to RezzOS Workbench</h1>
+        <p class="page-lead">Bug reports, focused fixes, documentation improvements and testing on different hosts are all welcome. RezzOS Workbench is a GPL-3.0 fork of Rezzev/RezzOS maintained in the open.</p>
+      </div>
+    </section>
+
+    <div class="container docs-layout">
+      <aside class="docs-sidebar" aria-label="Documentation">
+        <h2>Documentation</h2>
+        <a href="index.html">Overview</a>
+        <a href="install.html">Install &amp; boot</a>
+        <a href="commands.html">Command reference</a>
+        <a href="build.html">Build from source</a>
+        <a href="troubleshooting.html">Troubleshooting</a>
+        <a href="faq.html">FAQ</a>
+        <a class="is-current" href="contributing.html" aria-current="page">Contributing</a>        <div class="docs-sidebar-sep" role="separator"></div>
+        <a class="docs-sidebar-ext" href="../changelog.html">Changelog</a>
+        <a class="docs-sidebar-ext" href="../index.html#download">Download</a>
+      </aside>
+      <article class="prose">
+        <div class="prose-header">
+          <p class="eyebrow">Guide · Contributing</p>
+          <h1>Contributing to RezzOS Workbench</h1>
+          <p class="doc-lead">Bug reports, focused fixes, documentation improvements and testing on different hosts are all welcome. RezzOS Workbench is a GPL-3.0 fork of Rezzev/RezzOS maintained in the open.</p>
+        </div>
+
+        <h2>Report a bug</h2>
+        <p>Open an issue in the <a href="https://github.com/VirusLamber/RezzOS-Workbench/issues" target="_blank" rel="noopener">GitHub tracker</a>. A useful report includes:</p>
+        <ul>
+          <li>The RezzOS Workbench version and how you are running it (prebuilt release or source build).</li>
+          <li>Host distribution and virtualization details: KVM or TCG, QEMU version, WSL or bare metal.</li>
+          <li>Exact steps to reproduce, the expected result and what happened instead.</li>
+          <li>Relevant output from <code>pkg doctor</code>, <code>rezznet all</code>, <code>rezzdoctor --verbose</code> or the launcher logs under <code>/tmp/rezzos-workbench/</code>.</li>
+        </ul>
+        <p>Remove passwords, private keys and other secrets before posting logs.</p>
+
+        <h2>Propose a change</h2>
+        <ol>
+          <li>Fork <a href="https://github.com/VirusLamber/RezzOS-Workbench" target="_blank" rel="noopener">VirusLamber/RezzOS-Workbench</a> and create a topic branch for your change.</li>
+          <li>Keep the change focused. Follow the style of the surrounding shell scripts, C sources and documentation.</li>
+          <li>Update the relevant documentation when behavior, commands or setup steps change.</li>
+          <li>Test the <code>--workbench</code> build and the affected utilities before opening a pull request.</li>
+          <li>Write a clear commit message and describe what changed and how you tested it.</li>
+        </ol>
+
+        <p>Suggested commit prefixes follow the existing history:</p>
+        <div class="code-block">
+          <pre><code>feat(pkg): add local apk install support
+fix(launcher): detect a custom noVNC path
+docs: clarify snapshot restore steps</code></pre>
+          <button class="copy-btn" type="button" data-copy aria-label="Copy command">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+            <span data-copy-label>Copy</span>
+          </button>
+        </div>
+
+        <h2>Testing checklist</h2>
+        <ul>
+          <li><code>./build.sh --workbench</code> completes on Alpine Linux or an Alpine WSL distro.</li>
+          <li><code>./start-workbench.sh --check</code> reports the expected host prerequisites.</li>
+          <li>The VM boots to the JWM desktop, SSH works on port 2222 and <code>/mnt/host</code> is mounted.</li>
+          <li>The changed command or tool works over SSH, the VGA console where applicable, and without extra packages if it is part of the base workbench image.</li>
+          <li>Existing behavior and persistence on <code>disk.qcow2</code> still work after a reboot.</li>
+        </ul>
+
+        <h2>Documentation and assets</h2>
+        <p>The website is a static site in <code>site/</code> and is deployed to GitHub Pages. Keep site content in English, update <code>sitemap.xml</code> when adding pages and preview changes locally before submitting them. Do not commit generated build artifacts such as <code>rezzos.iso</code>, <code>disk.qcow2</code>, <code>rootfs.cpio.gz</code>, <code>bzImage</code>, caches or snapshots.</p>
+
+        <h2>License</h2>
+        <p>By contributing, you agree that your changes are provided under the project's GPL-3.0 license. RezzOS Workbench is based on <a href="https://github.com/Rezzev/RezzOS" target="_blank" rel="noopener">Rezzev/RezzOS</a>; keep upstream attribution intact.</p>
+        <nav class="docs-nav-bottom" aria-label="Guide navigation">
+          <a class="text-link" href="faq.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m5-5-5 5 5 5"/></svg>
+            <span>FAQ</span>
+          </a>
+          <a class="text-link" href="../changelog.html">
+            <span>Changelog</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+          </a>
+        </nav>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand-col">
+        <div class="footer-brand">
+          <picture>
+            <source srcset="../assets/logo.webp" type="image/webp">
+            <img src="../assets/logo.png" alt="" width="256" height="246">
+          </picture>
+          <div>
+            <p class="footer-name">RezzOS Workbench</p>
+            <p class="footer-tagline">A minimal, persistent Linux workstation for developers.</p>
+          </div>
+        </div>
+        <p class="footer-stack">Linux 6.6.40 · BusyBox · musl · runit · apk</p>
+        <div class="footer-social" aria-label="Social links">
+          <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 12s0-3.4-.4-5a2.9 2.9 0 0 0-2-2C18.8 4.5 12 4.5 12 4.5s-6.8 0-8.6.5a2.9 2.9 0 0 0-2 2C1 8.6 1 12 1 12s0 3.4.4 5a2.9 2.9 0 0 0 2 2c1.8.5 8.6.5 8.6.5s6.8 0 8.6-.5a2.9 2.9 0 0 0 2-2c.4-1.6.4-5 .4-5ZM9.8 15.3V8.7l5.7 3.3-5.7 3.3Z"/></svg>
+          </a>
+          <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener" aria-label="X (Twitter)" title="X (Twitter)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.9 2h3.4l-7.4 8.5L23.5 22h-6.8l-5.3-7-6.1 7H1.9l7.9-9.1L1.3 2h7l4.8 6.3L18.9 2Zm-1.2 18h1.9L7.2 3.9H5.2L17.7 20Z"/></svg>
+          </a>
+          <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener" aria-label="Telegram" title="Telegram">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.9 4.1 2.8 11.5c-1.3.5-1.3 1.3-.2 1.6l4.9 1.5 1.9 5.8c.2.7.4.9 1 .9.5 0 .8-.2 1.1-.5l2.4-2.3 4.9 3.6c.9.5 1.5.2 1.8-.8l3.3-15.6c.3-1.3-.5-1.9-2-1.6ZM9.5 14.3l9.6-6.1c.5-.3.9 0 .5.4l-7.8 7.1-.3 3.6-2-5Z"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <nav class="footer-col" aria-label="Project">
+        <h3>Project</h3>
+        <a href="../index.html#download">Download</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#screenshots">Screenshots</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench/releases" target="_blank" rel="noopener">Releases</a>
+      </nav>
+
+      <nav class="footer-col" aria-label="Documentation">
+        <h3>Documentation</h3>
+        <a href="../docs/index.html">Docs overview</a>
+        <a href="../docs/install.html">Install guide</a>
+        <a href="../docs/commands.html">Commands</a>
+        <a href="../docs/build.html">Build guide</a>
+        <a href="../docs/troubleshooting.html">Troubleshooting</a>
+        <a href="../docs/faq.html">FAQ</a>
+      </nav>
+
+      <nav class="footer-col" aria-label="Community">
+        <h3>Community</h3>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="../docs/contributing.html">Contributing</a>
+        <a href="../changelog.html">Changelog</a>
+      </nav>
+    </div>
+
+    <div class="container footer-bottom">
+      <p>RezzOS Workbench · GPL-3.0 · A fork of Rezzev/RezzOS</p>
+      <p>Made for developers who like clean systems.</p>
+    </div>
+  </footer>
+</body>
+</html>

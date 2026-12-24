@@ -142,4 +142,48 @@
 
     sections.forEach((section) => observer.observe(section));
   }
+
+  /* Screenshot lightbox */
+  const lightbox = document.getElementById("lightbox");
+  if (lightbox) {
+    const lightboxImg = lightbox.querySelector("[data-lightbox-img]");
+    const lightboxCaption = lightbox.querySelector("[data-lightbox-caption]");
+    const closeButton = lightbox.querySelector("[data-lightbox-close]");
+
+    const closeLightbox = () => {
+      if (typeof lightbox.close === "function") {
+        if (lightbox.open) lightbox.close();
+      } else {
+        lightbox.removeAttribute("open");
+      }
+      if (lightboxImg) lightboxImg.removeAttribute("src");
+    };
+
+    document.querySelectorAll("[data-lightbox]").forEach((trigger) => {
+      trigger.addEventListener("click", () => {
+        const source = trigger.querySelector("img");
+        if (!source || !lightboxImg) return;
+        lightboxImg.src = trigger.getAttribute("data-full") || source.currentSrc || source.src;
+        lightboxImg.alt = source.alt || "";
+        if (lightboxCaption) {
+          lightboxCaption.textContent =
+            trigger.getAttribute("data-caption") ||
+            trigger.querySelector(".gallery-item-caption strong")?.textContent ||
+            "RezzOS Workbench screenshot";
+        }
+        if (typeof lightbox.showModal === "function") lightbox.showModal();
+        else lightbox.setAttribute("open", "");
+      });
+    });
+
+    closeButton?.addEventListener("click", closeLightbox);
+
+    lightbox.addEventListener("click", (event) => {
+      if (event.target === lightbox) closeLightbox();
+    });
+
+    lightbox.addEventListener("close", () => {
+      if (lightboxImg) lightboxImg.removeAttribute("src");
+    });
+  }
 })();

@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Command reference — RezzOS Workbench</title>
+  <meta name="description" content="RezzOS Workbench command reference: pkg, rezzsys, rezznet, rezzdoctor, rezzproject, rezzbackup, rezzmux and desktop utilities.">
+  <meta name="theme-color" content="#08090c">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RezzOS Workbench">
+  <meta property="og:title" content="Command reference — RezzOS Workbench">
+  <meta property="og:description" content="RezzOS Workbench command reference: pkg, rezzsys, rezznet, rezzdoctor, rezzproject, rezzbackup, rezzmux and desktop utilities.">
+  <meta property="og:url" content="https://viruslamber.github.io/RezzOS-Workbench/docs/commands.html">
+  <meta property="og:image" content="https://viruslamber.github.io/RezzOS-Workbench/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="RezzOS Workbench — a minimal, persistent Linux workstation">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://viruslamber.github.io/RezzOS-Workbench/assets/og-image.png">
+  <link rel="canonical" href="https://viruslamber.github.io/RezzOS-Workbench/docs/commands.html">
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+  <link rel="preload" as="image" href="../assets/logo.webp" type="image/webp">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../main.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="release-bar">
+    <div class="container">
+      <a href="https://github.com/VirusLamber/RezzOS-Workbench/releases/tag/v0.2.0-workbench" target="_blank" rel="noopener">
+        <span class="release-bar-tag">New</span>
+        <span>RezzOS Workbench 0.2.0 is available</span>
+        <span class="release-bar-link">View release <span aria-hidden="true">→</span></span>
+      </a>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../index.html" aria-label="RezzOS Workbench home">
+        <picture>
+          <source srcset="../assets/logo.webp" type="image/webp">
+          <img src="../assets/logo.png" alt="" width="256" height="246">
+        </picture>
+        <span class="brand-text">
+          <span class="brand-name">RezzOS</span>
+          <span class="brand-sub">Workbench</span>
+        </span>
+      </a>
+
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false">
+        <span class="sr-only">Menu</span>
+        <span class="nav-toggle-bars" aria-hidden="true"></span>
+      </button>
+
+      <nav class="site-nav" id="site-nav" aria-label="Main navigation">
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#screenshots">Screenshots</a>
+        <a href="../index.html#packages">Packages</a>
+        <a href="../index.html#faq">FAQ</a>
+        <a class="is-active" aria-current="page" href="../docs/index.html">Docs</a>
+        <a href="../index.html#community">Community</a>
+        <a class="nav-icon" href="https://github.com/VirusLamber/RezzOS-Workbench" target="_blank" rel="noopener" aria-label="RezzOS Workbench on GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .8a11.3 11.3 0 0 0-3.6 22c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.3 11.3 0 0 0 12 .8Z"/></svg>
+        </a>
+        <a class="nav-cta" href="../index.html#download">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/></svg>
+          <span>Download</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <p class="eyebrow">Documentation · Commands</p>
+        <h1>Command reference</h1>
+        <p class="page-lead">RezzOS Workbench keeps its helpers in small /bin/sh and BusyBox scripts. Run rezzhelp in the guest for the built-in offline reference, or use this page as a quick index.</p>
+      </div>
+    </section>
+
+    <div class="container docs-layout">
+      <aside class="docs-sidebar" aria-label="Documentation">
+        <h2>Documentation</h2>
+        <a href="index.html">Overview</a>
+        <a href="install.html">Install &amp; boot</a>
+        <a class="is-current" href="commands.html" aria-current="page">Command reference</a>
+        <a href="build.html">Build from source</a>
+        <a href="troubleshooting.html">Troubleshooting</a>
+        <a href="faq.html">FAQ</a>
+        <a href="contributing.html">Contributing</a>        <div class="docs-sidebar-sep" role="separator"></div>
+        <a class="docs-sidebar-ext" href="../changelog.html">Changelog</a>
+        <a class="docs-sidebar-ext" href="../index.html#download">Download</a>
+      </aside>
+      <article class="prose">
+        <div class="prose-header">
+          <p class="eyebrow">Guide · Commands</p>
+          <h1>Command reference</h1>
+          <p class="doc-lead">RezzOS Workbench keeps its helpers in small <code>/bin/sh</code> and BusyBox scripts. Run <code>rezzhelp</code> in the guest for the built-in offline reference, or use this page as a quick index.</p>
+        </div>
+
+        <div class="callout note-box">
+          <p><code>rezzhelp</code> lists every built-in utility by category, <code>rezzhelp &lt;name&gt;</code> prints a single page and <code>rezzhelp -s &lt;word&gt;</code> searches. It is compiled into the script, so it works over SSH, on the VGA console and without network access.</p>
+        </div>
+
+        <h2>Packages</h2>
+        <p><code>pkg</code> is the unified RezzOS package manager. The aliases <code>rpack</code>, <code>rp</code> and <code>rezzpkg</code> point to the same command, and <code>apk</code> remains available underneath for low-level operations.</p>
+        <div class="code-block">
+          <pre><code>pkg doctor
+pkg update
+pkg install fastfetch
+pkg search git
+pkg info git
+pkg repo list</code></pre>
+          <button class="copy-btn" type="button" data-copy aria-label="Copy command">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+            <span data-copy-label>Copy</span>
+          </button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Command</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>pkg status</code></td><td>Show index cache and repository state</td></tr>
+              <tr><td><code>pkg update</code></td><td>Refresh APK indexes from configured repositories</td></tr>
+              <tr><td><code>pkg upgrade</code></td><td>Upgrade installed packages</td></tr>
+              <tr><td><code>pkg install &lt;name&gt;</code></td><td>Install a package or a local <code>./file.apk</code></td></tr>
+              <tr><td><code>pkg remove &lt;name&gt;</code></td><td>Remove an installed package</td></tr>
+              <tr><td><code>pkg search</code>, <code>pkg info</code>, <code>pkg depends</code></td><td>Search indexes and inspect package metadata or dependencies</td></tr>
+              <tr><td><code>pkg list</code>, <code>pkg world</code></td><td>List installed packages or the world file</td></tr>
+              <tr><td><code>pkg repo add|remove|list</code></td><td>Manage configured repositories</td></tr>
+              <tr><td><code>pkg clean</code></td><td>Clear the package cache</td></tr>
+              <tr><td><code>pkg doctor</code></td><td>Check apk, repositories, DNS, indexes, CA certificates and reachability</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>System and diagnostics</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Command</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>rezzsys [-w [SECONDS]] [--no-color]</code></td><td>Compact dashboard from <code>/proc</code>, <code>df</code>, <code>ip</code> and <code>ps</code>: uptime, load, memory, disk, share, network, services and top processes. <code>-w</code> refreshes in place.</td></tr>
+              <tr><td><code>rezznet status|dns|route|ping|http|ssh|all</code></td><td>Network diagnostics and HTTP(S) reachability checks. <code>rezznet ssh user@host [port]</code> connects to a remote host.</td></tr>
+              <tr><td><code>rezzdoctor [--fix] [--json] [--verbose]</code></td><td>Health checks for the ext4 root, <code>/mnt/host</code>, toolchains, APK indexes and runit services. <code>--fix</code> applies safe repairs.</td></tr>
+              <tr><td><code>rezzlog [boot|service NAME|follow|dmesg]</code></td><td>Read system and service logs without journald; <code>follow</code> tails <code>/var/log/messages</code>.</td></tr>
+              <tr><td><code>rezzports [-a] [filter]</code></td><td>Listening sockets with owning process from <code>/proc</code>; filter by port or process name.</td></tr>
+              <tr><td><code>rezzfetch [--logo FILE]</code></td><td>System information banner with the RezzOS logo or a custom logo.</td></tr>
+              <tr><td><code>rezzhelp [name|-s word]</code></td><td>Offline reference for every built-in utility.</td></tr>
+              <tr><td><code>rezzhw</code>, <code>rezzusb</code>, <code>rezzwifi</code>, <code>rezzaudio</code>, <code>rezztz</code></td><td>Hardware, removable media, Wi-Fi, audio and timezone utilities.</td></tr>
+              <tr><td><code>rsv list|available|status|log|up|down|restart|enable|disable|create</code></td><td>Manage runit services under <code>/etc/sv</code>.</td></tr>
+              <tr><td><code>swap create|status</code>, <code>font list|set|current</code></td><td>Create/inspect swap, or switch built-in console fonts.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Development helpers</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Command</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>rezzproject new TYPE DIR</code></td><td>Create starter projects for C, C++, Rust, Go, Node.js or Python. <code>detect</code>, <code>build</code>, <code>test</code> and <code>run</code> pick the usual commands from project files.</td></tr>
+              <tr><td><code>rezzwatch [-i SECONDS] [-d DIR] -- cmd</code></td><td>Polling file watcher that re-runs a command. Shortcuts: <code>rezzwatch test|build|run [dir]</code> and <code>rezzwatch make [args]</code>.</td></tr>
+              <tr><td><code>rezzmux dev [DIR]</code></td><td>Four-pane tmux development session: shell, <code>rezzsys -w</code>, <code>rezzlog follow</code> and a free pane. Also <code>attach</code>, <code>list</code>, <code>kill</code> and <code>reset</code>.</td></tr>
+              <tr><td><code>rezzserve [-p PORT] [-d DIR]</code></td><td>Foreground static HTTP server on BusyBox <code>httpd</code>; picks a free port and prints the SSH tunnel needed to reach it.</td></tr>
+              <tr><td><code>rezzgrep [opts] &lt;pattern&gt; [path]</code></td><td>Recursive grep that skips <code>.git</code>, <code>node_modules</code>, build directories, caches and binaries.</td></tr>
+              <tr><td><code>rezztodo [path]</code></td><td>Find TODO, FIXME, HACK, XXX, BUG and NOTE markers grouped per file.</td></tr>
+              <tr><td><code>rezzprofile list|show|install|load|save|remove|diff</code></td><td>Repeatable APK/toolchain profiles, including <code>cpp</code>, <code>web</code>, <code>rust</code>, <code>go</code>, <code>python</code> and <code>full-dev</code>.</td></tr>
+              <tr><td><code>rezzbackup init|create|list|restore|manifest|export-toolchain</code></td><td>Prepare <code>.rezz/{backups,exports,projects,logs}</code>, archive <code>/etc</code>, <code>/root</code> and <code>/home</code>, and export a reproducible toolchain bundle.</td></tr>
+              <tr><td><code>rezzdesk [clock|tasks|procs|tz]</code></td><td>Terminal side of the JWM desktop: clock line, open windows, process view and timezone changes.</td></tr>
+              <tr><td><code>rezzmenu</code>, <code>rezzrun TITLE CMD</code></td><td>Interactive console menu, and a wrapper that opens <code>rterm</code> around a console utility.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Desktop, session and setup</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Command</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>rterm</code>, <code>rfiles</code></td><td>Workbench terminal and graphical file manager.</td></tr>
+              <tr><td><code>rezzlogout</code>, <code>rezzlogin</code></td><td>Close the JWM session or show the graphical login prompt; boot normally skips the login screen.</td></tr>
+              <tr><td><code>rsv restart gui</code></td><td>Restart the graphical session from SSH or a console.</td></tr>
+              <tr><td><code>disk-install [options]</code></td><td>CLI installer for a running workbench or live ISO: partitions a disk, copies the system and installs GRUB for BIOS/UEFI.</td></tr>
+              <tr><td><code>rezzinstall</code>, <code>rezzconfig</code></td><td>GTK installer and control center on the full desktop profile only.</td></tr>
+              <tr><td><code>rezzkeymap [set|ru|us]</code>, <code>rezzuser</code></td><td>Keyboard layout switcher and user management utility.</td></tr>
+              <tr><td><code>rezzedit</code>, <code>rezzbrowser</code>, <code>rezzabout</code></td><td>Graphical editor, minimal browser and about dialog on the desktop profile.</td></tr>
+              <tr><td><code>poweroff</code>, <code>reboot</code>, <code>shutdown</code></td><td>Clean power management commands.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>Need help with a failure? See <a href="troubleshooting.html">Troubleshooting</a> or the <a href="faq.html">FAQ</a>.</p>
+        <nav class="docs-nav-bottom" aria-label="Guide navigation">
+          <a class="text-link" href="install.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m5-5-5 5 5 5"/></svg>
+            <span>Install &amp; boot</span>
+          </a>
+          <a class="text-link" href="build.html">
+            <span>Build from source</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+          </a>
+        </nav>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand-col">
+        <div class="footer-brand">
+          <picture>
+            <source srcset="../assets/logo.webp" type="image/webp">
+            <img src="../assets/logo.png" alt="" width="256" height="246">
+          </picture>
+          <div>
+            <p class="footer-name">RezzOS Workbench</p>
+            <p class="footer-tagline">A minimal, persistent Linux workstation for developers.</p>
+          </div>
+        </div>
+        <p class="footer-stack">Linux 6.6.40 · BusyBox · musl · runit · apk</p>
+        <div class="footer-social" aria-label="Social links">
+          <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 12s0-3.4-.4-5a2.9 2.9 0 0 0-2-2C18.8 4.5 12 4.5 12 4.5s-6.8 0-8.6.5a2.9 2.9 0 0 0-2 2C1 8.6 1 12 1 12s0 3.4.4 5a2.9 2.9 0 0 0 2 2c1.8.5 8.6.5 8.6.5s6.8 0 8.6-.5a2.9 2.9 0 0 0 2-2c.4-1.6.4-5 .4-5ZM9.8 15.3V8.7l5.7 3.3-5.7 3.3Z"/></svg>
+          </a>
+          <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener" aria-label="X (Twitter)" title="X (Twitter)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.9 2h3.4l-7.4 8.5L23.5 22h-6.8l-5.3-7-6.1 7H1.9l7.9-9.1L1.3 2h7l4.8 6.3L18.9 2Zm-1.2 18h1.9L7.2 3.9H5.2L17.7 20Z"/></svg>
+          </a>
+          <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener" aria-label="Telegram" title="Telegram">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.9 4.1 2.8 11.5c-1.3.5-1.3 1.3-.2 1.6l4.9 1.5 1.9 5.8c.2.7.4.9 1 .9.5 0 .8-.2 1.1-.5l2.4-2.3 4.9 3.6c.9.5 1.5.2 1.8-.8l3.3-15.6c.3-1.3-.5-1.9-2-1.6ZM9.5 14.3l9.6-6.1c.5-.3.9 0 .5.4l-7.8 7.1-.3 3.6-2-5Z"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <nav class="footer-col" aria-label="Project">
+        <h3>Project</h3>
+        <a href="../index.html#download">Download</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#screenshots">Screenshots</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench/releases" target="_blank" rel="noopener">Releases</a>
+      </nav>
+
+      <nav class="footer-col" aria-label="Documentation">
+        <h3>Documentation</h3>
+        <a href="../docs/index.html">Docs overview</a>
+        <a href="../docs/install.html">Install guide</a>
+        <a href="../docs/commands.html">Commands</a>
+        <a href="../docs/build.html">Build guide</a>
+        <a href="../docs/troubleshooting.html">Troubleshooting</a>
+        <a href="../docs/faq.html">FAQ</a>
+      </nav>
+
+      <nav class="footer-col" aria-label="Community">
+        <h3>Community</h3>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="../docs/contributing.html">Contributing</a>
+        <a href="../changelog.html">Changelog</a>
+      </nav>
+    </div>
+
+    <div class="container footer-bottom">
+      <p>RezzOS Workbench · GPL-3.0 · A fork of Rezzev/RezzOS</p>
+      <p>Made for developers who like clean systems.</p>
+    </div>
+  </footer>
+</body>
+</html>

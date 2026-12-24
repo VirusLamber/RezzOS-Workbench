@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Install & boot — RezzOS Workbench</title>
+  <meta name="description" content="Launch RezzOS Workbench in QEMU, verify checksums, connect over VNC or SSH, manage snapshots and install to a physical disk.">
+  <meta name="theme-color" content="#08090c">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RezzOS Workbench">
+  <meta property="og:title" content="Install & boot — RezzOS Workbench">
+  <meta property="og:description" content="Launch RezzOS Workbench in QEMU, verify checksums, connect over VNC or SSH, manage snapshots and install to a physical disk.">
+  <meta property="og:url" content="https://viruslamber.github.io/RezzOS-Workbench/docs/install.html">
+  <meta property="og:image" content="https://viruslamber.github.io/RezzOS-Workbench/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="RezzOS Workbench — a minimal, persistent Linux workstation">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://viruslamber.github.io/RezzOS-Workbench/assets/og-image.png">
+  <link rel="canonical" href="https://viruslamber.github.io/RezzOS-Workbench/docs/install.html">
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+  <link rel="preload" as="image" href="../assets/logo.webp" type="image/webp">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../main.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="release-bar">
+    <div class="container">
+      <a href="https://github.com/VirusLamber/RezzOS-Workbench/releases/tag/v0.2.0-workbench" target="_blank" rel="noopener">
+        <span class="release-bar-tag">New</span>
+        <span>RezzOS Workbench 0.2.0 is available</span>
+        <span class="release-bar-link">View release <span aria-hidden="true">→</span></span>
+      </a>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../index.html" aria-label="RezzOS Workbench home">
+        <picture>
+          <source srcset="../assets/logo.webp" type="image/webp">
+          <img src="../assets/logo.png" alt="" width="256" height="246">
+        </picture>
+        <span class="brand-text">
+          <span class="brand-name">RezzOS</span>
+          <span class="brand-sub">Workbench</span>
+        </span>
+      </a>
+
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false">
+        <span class="sr-only">Menu</span>
+        <span class="nav-toggle-bars" aria-hidden="true"></span>
+      </button>
+
+      <nav class="site-nav" id="site-nav" aria-label="Main navigation">
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#screenshots">Screenshots</a>
+        <a href="../index.html#packages">Packages</a>
+        <a href="../index.html#faq">FAQ</a>
+        <a class="is-active" aria-current="page" href="../docs/index.html">Docs</a>
+        <a href="../index.html#community">Community</a>
+        <a class="nav-icon" href="https://github.com/VirusLamber/RezzOS-Workbench" target="_blank" rel="noopener" aria-label="RezzOS Workbench on GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .8a11.3 11.3 0 0 0-3.6 22c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.3 11.3 0 0 0 12 .8Z"/></svg>
+        </a>
+        <a class="nav-cta" href="../index.html#download">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/></svg>
+          <span>Download</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <p class="eyebrow">Documentation · Install</p>
+        <h1>Install, boot and connect</h1>
+        <p class="page-lead">Run RezzOS Workbench as a persistent QEMU virtual machine, connect through VNC, noVNC or SSH, and optionally install the running system to a real disk.</p>
+      </div>
+    </section>
+
+    <div class="container docs-layout">
+      <aside class="docs-sidebar" aria-label="Documentation">
+        <h2>Documentation</h2>
+        <a href="index.html">Overview</a>
+        <a class="is-current" href="install.html" aria-current="page">Install &amp; boot</a>
+        <a href="commands.html">Command reference</a>
+        <a href="build.html">Build from source</a>
+        <a href="troubleshooting.html">Troubleshooting</a>
+        <a href="faq.html">FAQ</a>
+        <a href="contributing.html">Contributing</a>        <div class="docs-sidebar-sep" role="separator"></div>
+        <a class="docs-sidebar-ext" href="../changelog.html">Changelog</a>
+        <a class="docs-sidebar-ext" href="../index.html#download">Download</a>
+      </aside>
+      <article class="prose">
+        <div class="prose-header">
+          <p class="eyebrow">Guide · Install</p>
+          <h1>Install, boot and connect</h1>
+          <p class="doc-lead">Run RezzOS Workbench as a persistent QEMU virtual machine, connect through VNC, noVNC or SSH, and optionally install the running system to a real disk.</p>
+        </div>
+
+        <h2>1. Verify the release assets</h2>
+        <p>Download <code>bzImage</code>, <code>disk.qcow2</code>, <code>start-workbench.sh</code> and <a href="https://github.com/VirusLamber/RezzOS-Workbench/releases/download/v0.2.0-workbench/SHA256SUMS" target="_blank" rel="noopener">SHA256SUMS</a> from the <a href="../index.html#download">download section</a>. Put all files in one directory and check them:</p>
+        <div class="code-block">
+          <pre><code>sha256sum -c SHA256SUMS</code></pre>
+          <button class="copy-btn" type="button" data-copy aria-label="Copy command">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+            <span data-copy-label>Copy</span>
+          </button>
+        </div>
+
+        <p>The output must report <code>OK</code> for every file. The live ISO <code>rezzos.iso</code> can also be included and verified with the same manifest.</p>
+
+        <h2>2. Launch in QEMU</h2>
+        <p>The launcher needs <code>qemu-system-x86_64</code> and uses KVM when available, falling back to multi-core TCG otherwise (including under WSL). Check the host first, then boot in the background with the browser console:</p>
+        <div class="code-block">
+          <pre><code>./start-workbench.sh --check
+./start-workbench.sh --daemon --vnc</code></pre>
+          <button class="copy-btn" type="button" data-copy aria-label="Copy command">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+            <span data-copy-label>Copy</span>
+          </button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Connection</th><th>Address</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>noVNC</td><td><code>http://localhost:6080/vnc.html</code></td><td>Needs <code>novnc</code> and <code>websockify</code> on the host</td></tr>
+              <tr><td>VNC</td><td><code>127.0.0.1:5901</code></td><td>Any VNC client works</td></tr>
+              <tr><td>SSH</td><td><code>ssh -p 2222 root@localhost</code></td><td>Or log in as <code>user</code>; password <code>rezzos</code></td></tr>
+              <tr><td>Host share</td><td><code>/mnt/host</code> in the guest</td><td>Directory the launcher was started from, read/write over 9p</td></tr>
+              <tr><td>Logs</td><td><code>/tmp/rezzos-workbench/</code></td><td><code>serial.log</code> and <code>qemu.log</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>Drop <code>--daemon</code> to run in the foreground, or use <code>--vnc</code> to force noVNC even when a local display is available. Without the noVNC packages, connect a VNC viewer to <code>127.0.0.1:5901</code> or just use SSH and the serial console.</p>
+
+        <h2>3. First login and persistent state</h2>
+        <p>The workbench boots a real 5 GB ext4 root from <code>disk.qcow2</code> as <code>/dev/vda</code>. Installed packages, project files and <code>/etc</code> changes survive virtual machine restarts. The desktop opens automatically as <code>root</code> on the workbench image. The default credentials are <code>root/rezzos</code> and <code>user/rezzos</code>; change them with <code>passwd</code> if the VM will run on a shared host.</p>
+        <p>New to the included utilities? Run <code>rezzhelp</code> in the guest for the complete offline command list, or read the <a href="commands.html">command reference</a>.</p>
+
+        <h2>Launcher options</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Option</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td><code>--daemon</code>, <code>-d</code></td><td>Boot in the background and print the connection information</td></tr>
+              <tr><td><code>--vnc</code></td><td>Use the VNC/noVNC console even if a local display is available</td></tr>
+              <tr><td><code>--stop</code></td><td>Power off a daemonized VM and its websockify process</td></tr>
+              <tr><td><code>--share DIR</code></td><td>Export <code>DIR</code> to the guest at <code>/mnt/host</code> (same as <code>SHARE_DIR</code>)</td></tr>
+              <tr><td><code>--disk-info</code></td><td>Print qcow2 format, size and virtual capacity</td></tr>
+              <tr><td><code>--check</code></td><td>Verify QEMU, acceleration and the VNC stack, then exit</td></tr>
+              <tr><td><code>--snapshot NAME</code></td><td>Create a compressed qcow2 copy in <code>.rezz-snapshots/</code> (VM must be stopped)</td></tr>
+              <tr><td><code>--backup</code></td><td>Create a timestamped snapshot (VM must be stopped)</td></tr>
+              <tr><td><code>--list-snapshots</code></td><td>List saved snapshots</td></tr>
+              <tr><td><code>--restore NAME</code></td><td>Replace <code>disk.qcow2</code> from a snapshot; requires <code>REZZ_CONFIRM=YES</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>Environment overrides include <code>MEM</code> (default <code>2G</code>), <code>CPUS</code> (<code>4</code>), <code>SSH_PORT</code> (<code>2222</code>), <code>SHARE_DIR</code> (current directory), <code>VNC_DISPLAY</code> (<code>1</code>), <code>NOVNC_PORT</code> (<code>6080</code>), <code>NOVNC_BIND</code> (<code>0.0.0.0</code>) and <code>REZZ_RUN_DIR</code> (<code>/tmp/rezzos-workbench</code>).</p>
+
+        <h2>Backup and restore</h2>
+        <p>Stop the VM before creating or restoring a snapshot. A clean <code>./build.sh --workbench</code> recreates <code>disk.qcow2</code> from scratch, so back up any packages or files you want to keep first.</p>
+        <div class="code-block">
+          <pre><code>./start-workbench.sh --stop
+./start-workbench.sh --backup
+REZZ_CONFIRM=YES ./start-workbench.sh --restore backup-YYYYMMDD-HHMMSS</code></pre>
+          <button class="copy-btn" type="button" data-copy aria-label="Copy command">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+            <span data-copy-label>Copy</span>
+          </button>
+        </div>
+
+        <h2>WSL notes</h2>
+        <p>Keep the repository inside the WSL Linux filesystem, for example <code>/root/RezzOS-Workbench</code>, rather than under <code>/mnt/c</code>. NTFS and 9p can drop symlinks and setuid bits, which breaks image assembly and QEMU disk locking. With WSL localhost forwarding, the noVNC URL and SSH port work directly from Windows.</p>
+
+        <h2>Install to a physical disk</h2>
+        <p>The live ISO <code>rezzos.iso</code> supports BIOS and UEFI boot. Write it to a USB drive with Rufus, Ventoy, balenaEtcher or <code>dd</code>, boot from the drive, and pick the first GRUB entry. The ISO is <strong>not signed</strong>: disable Secure Boot or enable CSM/Legacy boot if the firmware refuses to start it.</p>
+        <p>From the running live ISO or the workbench VM, use <code>disk-install</code> to partition a target disk, copy the running system and install GRUB. The GTK <code>rezzinstall</code> wizard is only present on the full desktop profile. Back up the target disk first: partitioning destroys its existing contents.</p>
+        <div class="code-block">
+          <pre><code>disk-install --disk /dev/sda --hostname rezzos --user user --keymap us --yes
+# manual partitions: disk-install --root /dev/sda2 --data /dev/sda3 --yes</code></pre>
+          <button class="copy-btn" type="button" data-copy aria-label="Copy command">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+            <span data-copy-label>Copy</span>
+          </button>
+        </div>
+
+        <p>The installer prompts for passwords even with <code>--yes</code>. Omit <code>--disk</code> to be prompted for the target device, use <code>--data NONE</code> for a root-only layout, and review the selected disk carefully before confirming.</p>
+        <nav class="docs-nav-bottom" aria-label="Guide navigation">
+          <a class="text-link" href="index.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m5-5-5 5 5 5"/></svg>
+            <span>Documentation overview</span>
+          </a>
+          <a class="text-link" href="commands.html">
+            <span>Command reference</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+          </a>
+        </nav>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand-col">
+        <div class="footer-brand">
+          <picture>
+            <source srcset="../assets/logo.webp" type="image/webp">
+            <img src="../assets/logo.png" alt="" width="256" height="246">
+          </picture>
+          <div>
+            <p class="footer-name">RezzOS Workbench</p>
+            <p class="footer-tagline">A minimal, persistent Linux workstation for developers.</p>
+          </div>
+        </div>
+        <p class="footer-stack">Linux 6.6.40 · BusyBox · musl · runit · apk</p>
+        <div class="footer-social" aria-label="Social links">
+          <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 12s0-3.4-.4-5a2.9 2.9 0 0 0-2-2C18.8 4.5 12 4.5 12 4.5s-6.8 0-8.6.5a2.9 2.9 0 0 0-2 2C1 8.6 1 12 1 12s0 3.4.4 5a2.9 2.9 0 0 0 2 2c1.8.5 8.6.5 8.6.5s6.8 0 8.6-.5a2.9 2.9 0 0 0 2-2c.4-1.6.4-5 .4-5ZM9.8 15.3V8.7l5.7 3.3-5.7 3.3Z"/></svg>
+          </a>
+          <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener" aria-label="X (Twitter)" title="X (Twitter)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.9 2h3.4l-7.4 8.5L23.5 22h-6.8l-5.3-7-6.1 7H1.9l7.9-9.1L1.3 2h7l4.8 6.3L18.9 2Zm-1.2 18h1.9L7.2 3.9H5.2L17.7 20Z"/></svg>
+          </a>
+          <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener" aria-label="Telegram" title="Telegram">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.9 4.1 2.8 11.5c-1.3.5-1.3 1.3-.2 1.6l4.9 1.5 1.9 5.8c.2.7.4.9 1 .9.5 0 .8-.2 1.1-.5l2.4-2.3 4.9 3.6c.9.5 1.5.2 1.8-.8l3.3-15.6c.3-1.3-.5-1.9-2-1.6ZM9.5 14.3l9.6-6.1c.5-.3.9 0 .5.4l-7.8 7.1-.3 3.6-2-5Z"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <nav class="footer-col" aria-label="Project">
+        <h3>Project</h3>
+        <a href="../index.html#download">Download</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#screenshots">Screenshots</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench/releases" target="_blank" rel="noopener">Releases</a>
+      </nav>
+
+      <nav class="footer-col" aria-label="Documentation">
+        <h3>Documentation</h3>
+        <a href="../docs/index.html">Docs overview</a>
+        <a href="../docs/install.html">Install guide</a>
+        <a href="../docs/commands.html">Commands</a>
+        <a href="../docs/build.html">Build guide</a>
+        <a href="../docs/troubleshooting.html">Troubleshooting</a>
+        <a href="../docs/faq.html">FAQ</a>
+      </nav>
+
+      <nav class="footer-col" aria-label="Community">
+        <h3>Community</h3>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/VirusLamber/RezzOS-Workbench/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="../docs/contributing.html">Contributing</a>
+        <a href="../changelog.html">Changelog</a>
+      </nav>
+    </div>
+
+    <div class="container footer-bottom">
+      <p>RezzOS Workbench · GPL-3.0 · A fork of Rezzev/RezzOS</p>
+      <p>Made for developers who like clean systems.</p>
+    </div>
+  </footer>
+</body>
+</html>
