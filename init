@@ -316,6 +316,12 @@ elif [ -x /usr/bin/update-ca-certificates ]; then
     /usr/bin/update-ca-certificates
 fi
 
+if [ "$MODE" = live ]; then
+    if ! grep -q 'disk-install' /etc/motd 2>/dev/null; then
+        printf '\n Running from live media (rootfs in RAM).\n Install to a real disk for a normal system:\n   sudo disk-install    (or: installer for the GUI wizard)\n' >> /etc/motd
+    fi
+fi
+
 if [ "$SPLASH" = 1 ]; then
     splash_step 92 "Starting desktop"
     /usr/bin/rezzsplash done >/dev/null 2>&1 || true

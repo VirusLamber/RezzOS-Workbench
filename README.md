@@ -127,7 +127,10 @@ The build produces:
   and back up `disk.qcow2` first if you want to keep packages installed inside
   the guest.
 - `rezzos.iso` — live BIOS+UEFI ISO (built when `grub-mkrescue` and `xorriso`
-  are installed on the build host).
+  are installed on the build host). The ISO boots a live system with the
+  rootfs in RAM; to get a normal install on a real disk, boot it and run
+  `sudo disk-install` (or the `installer` GUI wizard) inside the guest — it
+  partitions the target, copies the system and installs GRUB for UEFI or BIOS.
 
 Boot command line used by the launcher (installed mode):
 
