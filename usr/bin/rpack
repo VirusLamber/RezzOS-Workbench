@@ -334,14 +334,28 @@ cmd_depends() {
 
 cmd_list() {
     filter=${1:-}
+    shown=0
     if [ -r "$WORLD" ]; then
         if [ -n "$filter" ]; then
-            grep -i -e "$filter" "$WORLD"
+            grep -i -e "$filter" "$WORLD" && shown=1
         else
-            cat "$WORLD"
+            cat "$WORLD"; shown=1
         fi
-        return 0
     fi
+    # Native .rpack packages live outside apk's world file.
+    if [ -d "$RPACK_DB" ]; then
+        for f in "$RPACK_DB"/*; do
+            case "$f" in *.files) continue ;; esac
+            [ -f "$f" ] || continue
+            n=$(basename "$f")
+            if [ -n "$filter" ] && ! printf '%s\n' "$n" | grep -qi -e "$filter"; then
+                continue
+            fi
+            printf '%s (rpack)\n' "$n"
+            shown=1
+        done
+    fi
+    [ "$shown" = 1 ] && return 0
     need_apk
     "$APK_BIN" info 2>/dev/null | {
         if [ -n "$filter" ]; then grep -i -e "$filter"; else cat; fi
