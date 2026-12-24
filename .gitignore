@@ -17,6 +17,9 @@ rezzos.iso
 # rtop) which no other rule covers.
 dl_cache/
 
+# extracted apk.static helper (build artifact, re-extracted by build.sh)
+/sbin/apk.static
+
 # build and boot logs
 *.log
 

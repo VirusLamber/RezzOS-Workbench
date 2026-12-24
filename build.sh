@@ -353,7 +353,8 @@ if [ ! -s "$CACHE_DIR/apk-tools-static.apk" ]; then
     wget -q "https://dl-cdn.alpinelinux.org/alpine/v3.20/main/x86_64/apk-tools-static-2.14.14-r0.apk" -O "$CACHE_DIR/apk-tools-static.apk" || true
 fi
 tar -xzf "$CACHE_DIR/apk-tools-static.apk" sbin/apk.static 2>/dev/null || true
-if [ ! -f sbin/apk.static ]; then
+chmod +x sbin/apk.static 2>/dev/null || true
+if [ ! -x sbin/apk.static ]; then
     echo "apk-tools-static.apk missing or unreadable; cannot install guest packages." >&2
     exit 1
 fi
