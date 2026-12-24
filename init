@@ -45,6 +45,18 @@ fi
 splash_step 16 "Initializing devices"
 
 if [ "$MODE" = disk ]; then
+    # Unlock LUKS volumes listed in /etc/crypttab before mounting fstab;
+    # the root filesystem itself is never encrypted (no initramfs).
+    if [ -f /etc/crypttab ] && command -v cryptsetup >/dev/null 2>&1; then
+        while read -r ct_name ct_dev ct_key ct_opts; do
+            case "$ct_name" in ''|\#*) continue ;; esac
+            [ -b "/dev/mapper/$ct_name" ] && continue
+            case "$ct_opts" in *luks*) ;; *) continue ;; esac
+            echo "Encrypted volume $ct_name detected, unlocking..."
+            cryptsetup open --type luks "$ct_dev" "$ct_name" 2>/dev/null \
+                || echo "WARNING: could not unlock $ct_name (wrong passphrase?)"
+        done < /etc/crypttab
+    fi
     mount -a 2>/dev/null || true
     swapon -a 2>/dev/null || true
 fi

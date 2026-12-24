@@ -28,6 +28,7 @@ cleanup() {
         umount -f "$TARGET_MOUNT" 2>/dev/null || true
         rmdir "$TARGET_MOUNT" 2>/dev/null || true
     fi
+    [ -z "${LUKS_NAME:-}" ] || cryptsetup close "$LUKS_NAME" 2>/dev/null || true
     [ -z "$PART_SCRIPT" ] || rm -f "$PART_SCRIPT"
     exit "$cl_rc"
 }
@@ -42,6 +43,9 @@ trap 'exit 1' INT TERM HUP
 # ---------------------------------------------------------------------
 IFS= read -r CFG_ROOT_PASS || die "root password was not received"
 IFS= read -r CFG_USER_PASS || die "user password was not received"
+# Optional third line: passphrase for the LUKS-encrypted data partition.
+IFS= read -r CFG_DATA_PASS || true
+CFG_DATA_PASS=${CFG_DATA_PASS:-}
 
 : "${INSTALL_MODE:?INSTALL_MODE is not set}"
 : "${CFG_HOSTNAME:?CFG_HOSTNAME is not set}"
@@ -53,10 +57,13 @@ CHOSEN_DISK=${CHOSEN_DISK:-}
 MANUAL_ROOT=${MANUAL_ROOT:-}
 MANUAL_DATA=${MANUAL_DATA:-NONE}
 DATA_SECTORS=${DATA_SECTORS:-0}
+ENCRYPT_DATA=${ENCRYPT_DATA:-0}
+LUKS_NAME=${LUKS_NAME:-rezz-data}
 FW=${FW:-}
 
 [ -n "$CFG_ROOT_PASS" ] || die "empty root password"
 [ -n "$CFG_USER_PASS" ] || die "empty user password"
+case "$ENCRYPT_DATA" in 0|1) ;; *) die "invalid ENCRYPT_DATA" ;; esac
 
 case "$INSTALL_MODE" in auto|manual) ;; *) die "invalid INSTALL_MODE" ;; esac
 
@@ -282,6 +289,11 @@ fi
 
 HAVE_DATA=0
 [ -n "$DATA_PART" ] && [ "$DATA_PART" != "NONE" ] && HAVE_DATA=1
+if [ "$ENCRYPT_DATA" = "1" ]; then
+    [ "$HAVE_DATA" = "1" ] || die "encryption requires a data partition"
+    [ -n "$CFG_DATA_PASS" ] || die "empty data partition passphrase"
+    command -v cryptsetup >/dev/null 2>&1 || die "cryptsetup not found; cannot encrypt"
+fi
 
 wait_ready() {
     wr_i=0
@@ -299,11 +311,30 @@ wait_ready "$ROOT_PART"
 if [ "$HAVE_DATA" = "1" ]; then wait_ready "$DATA_PART"; fi
 if [ "$INSTALL_MODE" = "auto" ] && [ "$FW" = "uefi" ]; then wait_ready "$ESP_PART"; fi
 
+HAVE_LUKS=0
+DATA_FS="$DATA_PART"
+LUKS_UUID=
 note "[3/9] Creating filesystems"
 if ! MKFS_OUT=$(mkfs.ext4 -F -L REZZOS_ROOT "$ROOT_PART" 2>&1); then
     echo "$MKFS_OUT" >&2; die "mkfs.ext4 on $ROOT_PART"
 fi
-if [ "$HAVE_DATA" = "1" ]; then
+if [ "$HAVE_DATA" = "1" ] && [ "$ENCRYPT_DATA" = "1" ]; then
+    note "Encrypting $DATA_PART with LUKS2"
+    if ! printf '%s\n' "$CFG_DATA_PASS" \
+        | cryptsetup luksFormat --type luks2 --batch-mode --key-file - "$DATA_PART"; then
+        die "cryptsetup luksFormat failed on $DATA_PART"
+    fi
+    if ! printf '%s\n' "$CFG_DATA_PASS" \
+        | cryptsetup open --type luks --key-file - "$DATA_PART" "$LUKS_NAME"; then
+        die "cryptsetup open failed on $DATA_PART"
+    fi
+    DATA_FS="/dev/mapper/$LUKS_NAME"
+    HAVE_LUKS=1
+    LUKS_UUID=$(cryptsetup luksUUID "$DATA_PART" 2>/dev/null || true)
+    if ! MKFS_OUT=$(mkfs.ext4 -F -L REZZOS_DATA "$DATA_FS" 2>&1); then
+        echo "$MKFS_OUT" >&2; die "mkfs.ext4 on $DATA_FS"
+    fi
+elif [ "$HAVE_DATA" = "1" ]; then
     if ! MKFS_OUT=$(mkfs.ext4 -F -L REZZOS_DATA "$DATA_PART" 2>&1); then
         echo "$MKFS_OUT" >&2; die "mkfs.ext4 on $DATA_PART"
     fi
@@ -318,7 +349,7 @@ note "[4/9] Mounting target filesystems"
 mount -t ext4 "$ROOT_PART" "$TARGET_MOUNT" || die "mount $ROOT_PART"
 if [ "$HAVE_DATA" = "1" ]; then
     mkdir -p "$TARGET_MOUNT/mnt/disk"
-    mount -t ext4 "$DATA_PART" "$TARGET_MOUNT/mnt/disk" || die "mount $DATA_PART"
+    mount -t ext4 "$DATA_FS" "$TARGET_MOUNT/mnt/disk" || die "mount $DATA_FS"
 fi
 if [ "$FW" = "uefi" ]; then
     if [ "$INSTALL_MODE" = "manual" ]; then
@@ -341,6 +372,42 @@ if [ "$FW" = "uefi" ]; then
     fi
     mkdir -p "$TARGET_MOUNT/boot/efi"
     mount -t vfat "$ESP_PART" "$TARGET_MOUNT/boot/efi" || die "mount $ESP_PART"
+fi
+
+# Swap: a swapfile on the data partition when there is one (init picks up
+# /mnt/disk/swapfile on its own), otherwise on the root filesystem. The size
+# is capped at a quarter of the free space so tiny disks stay usable.
+SWAP_MB=${SWAP_MB:-2048}
+SWAP_FILE=
+if [ "$SWAP_MB" -gt 0 ] 2>/dev/null; then
+    if [ "$HAVE_DATA" = "1" ]; then
+        SWAP_DIR="$TARGET_MOUNT/mnt/disk"
+        SWAP_FILE="/mnt/disk/swapfile"
+    else
+        SWAP_DIR="$TARGET_MOUNT"
+        SWAP_FILE="/swapfile"
+    fi
+    free_kb=$(df -k "$SWAP_DIR" 2>/dev/null | awk 'NR==2{print $4}')
+    max_mb=$(( ${free_kb:-0} / 1024 / 4 ))
+    [ "$max_mb" -gt 8192 ] && max_mb=8192
+    if [ "$SWAP_MB" -gt "$max_mb" ] && [ "$max_mb" -ge 64 ]; then
+        SWAP_MB=$max_mb
+    fi
+    if [ "$SWAP_MB" -ge 64 ]; then
+        note "Creating ${SWAP_MB}M swapfile at $SWAP_FILE"
+        if command -v fallocate >/dev/null 2>&1 \
+            && fallocate -l "${SWAP_MB}M" "$SWAP_DIR/swapfile" 2>/dev/null; then
+            :
+        else
+            dd if=/dev/zero of="$SWAP_DIR/swapfile" bs=1M count="$SWAP_MB" 2>/dev/null \
+                || die "cannot create swapfile"
+        fi
+        chmod 600 "$SWAP_DIR/swapfile" 2>/dev/null || true
+        mkswap "$SWAP_DIR/swapfile" >/dev/null 2>&1 || die "mkswap failed on $SWAP_FILE"
+        swapon "$SWAP_DIR/swapfile" 2>/dev/null || true
+    else
+        detail "not enough free space for a swapfile, skipping swap"
+    fi
 fi
 
 note "[5/9] Copying system files to target"
@@ -439,6 +506,9 @@ FSTAB="$TARGET_MOUNT/etc/fstab"
     echo "devpts /dev/pts devpts mode=0620,ptmxmode=0666 0 0"
     echo "tmpfs /tmp tmpfs defaults,nosuid,nodev 0 0"
     echo "tmpfs /run tmpfs defaults,nosuid,nodev 0 0"
+    if [ -n "$SWAP_FILE" ]; then
+        echo "$SWAP_FILE none swap sw 0 0"
+    fi
     if [ -n "$RUUID" ]; then
         echo "UUID=$RUUID / ext4 rw,relatime 0 1"
     elif [ -n "$RPARTUUID" ]; then
@@ -447,6 +517,9 @@ FSTAB="$TARGET_MOUNT/etc/fstab"
         echo "$ROOT_PART / ext4 rw,relatime 0 1"
     fi
     if [ "$HAVE_DATA" = "1" ]; then
+        if [ "$HAVE_LUKS" = "1" ]; then
+            echo "/dev/mapper/$LUKS_NAME /mnt/disk ext4 rw,relatime 0 2"
+        else
         DUUID=$(blkid_tag UUID "$DATA_PART")
         [ -n "$DUUID" ] || DUUID=""
         if [ -n "$DUUID" ]; then
@@ -455,6 +528,7 @@ FSTAB="$TARGET_MOUNT/etc/fstab"
             echo "PARTUUID=$DPARTUUID /mnt/disk ext4 rw,relatime 0 2"
         else
             echo "$DATA_PART /mnt/disk ext4 rw,relatime 0 2"
+        fi
         fi
     fi
     if [ "$FW" = "uefi" ] && [ -n "$ESP_PART" ]; then
@@ -470,6 +544,11 @@ FSTAB="$TARGET_MOUNT/etc/fstab"
     fi
 } > "$FSTAB"
 chmod 644 "$FSTAB" 2>/dev/null || true
+if [ "$HAVE_LUKS" = "1" ] && [ -n "$LUKS_UUID" ]; then
+    printf '%s UUID=%s none luks\n' "$LUKS_NAME" "$LUKS_UUID" \
+        > "$TARGET_MOUNT/etc/crypttab"
+    chmod 600 "$TARGET_MOUNT/etc/crypttab" 2>/dev/null || true
+fi
 
 note "[8/9] Installing bootloader"
 [ -f "$TARGET_MOUNT/boot/bzImage" ] || die "no kernel at /boot/bzImage; cannot install bootloader"

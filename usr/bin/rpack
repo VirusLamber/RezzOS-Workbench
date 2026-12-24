@@ -25,7 +25,7 @@ usage:
   rpack                    show repository/index status (default)
   rpack update             refresh package indexes
   rpack upgrade [pkg...]   upgrade all or selected packages
-  rpack install <pkg...>   install packages or local .apk files
+  rpack install <pkg...>   install packages, local .apk/.rpack files or URLs
   rpack remove <pkg...>    remove packages
   rpack search <query>     search package names and descriptions
   rpack info <pkg...>      show package metadata
@@ -43,6 +43,8 @@ examples:
   pkg update
   pkg install htop
   pkg install ./downloads/htop-3.3.0-r0.apk
+  pkg install ./myapp-1.0.rpack        # native .rpack package
+  pkg install https://example.com/x.rpack
   pkg search browser
   pkg doctor
   pkg repo add https://dl-cdn.alpinelinux.org/alpine/v3.21/main
@@ -66,6 +68,112 @@ is_local_apk() {
         *.apk) [ -f "$1" ] ;;
         *) [ -f "$1" ] && tar -tzf "$1" .PKGINFO >/dev/null 2>&1 ;;
     esac
+}
+
+# --- .rpack native packages -------------------------------------------------
+# A .rpack file is a gzipped tarball with a key=value "rpack.conf" manifest
+# at the archive root and the payload under data/ (installed to /).
+# Optional scripts/post-install runs after extraction.
+RPACK_DB=/var/lib/rpack
+
+is_rpack() {
+    case "$1" in
+        *.rpack) [ -f "$1" ] ;;
+        *) [ -f "$1" ] && tar -tzf "$1" rpack.conf >/dev/null 2>&1 ;;
+    esac
+}
+
+is_rpack_url() {
+    case "$1" in http://*.rpack|https://*.rpack) return 0 ;; *) return 1 ;; esac
+}
+
+rpack_conf_get() { # <file> <key>
+    sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n1
+}
+
+rpack_deps() { # <conf> -> apk dependency list on stdout
+    rpack_conf_get "$1" depends | tr -s ' \t' ' '
+}
+
+fetch_rpack_url() {
+    url=$1
+    out="/tmp/$(basename "${url%%\?*}")"
+    command -v wget >/dev/null 2>&1 || die "wget is required to fetch $url"
+    wget -q --timeout=30 -O "$out" "$url" || { rm -f "$out"; die "download failed: $url"; }
+    printf '%s\n' "$out"
+}
+
+install_rpack() {
+    pkg=$1
+    tmp=$(mktemp -d /tmp/rpack.XXXXXX) || die "cannot create temp dir"
+    if ! tar -xzf "$pkg" -C "$tmp" 2>/dev/null; then
+        rm -rf "$tmp"; die "cannot extract $pkg (expected a gzipped tarball)"
+    fi
+    conf="$tmp/rpack.conf"
+    [ -f "$conf" ] || { rm -rf "$tmp"; die "$pkg: missing rpack.conf manifest"; }
+
+    name=$(rpack_conf_get "$conf" name)
+    version=$(rpack_conf_get "$conf" version)
+    desc=$(rpack_conf_get "$conf" description)
+    case "$name" in
+        ''|*[!a-zA-Z0-9._+-]*) rm -rf "$tmp"; die "$pkg: invalid package name '$name'" ;;
+    esac
+    [ -n "$version" ] || version=0.0.0
+
+    deps=$(rpack_deps "$conf")
+    if [ -n "${deps// /}" ]; then
+        printf '%sInstalling apk dependencies: %s%s\n' "$DIM" "$deps" "$NC"
+        # shellcheck disable=SC2086
+        "$APK_BIN" add $deps || { rm -rf "$tmp"; die "dependency install failed for $name"; }
+    fi
+
+    [ -d "$tmp/data" ] || { rm -rf "$tmp"; die "$pkg: no data/ payload directory"; }
+    cp -a "$tmp/data/." / || { rm -rf "$tmp"; die "failed to install files for $name"; }
+
+    if [ -f "$tmp/scripts/post-install" ]; then
+        printf '%sRunning post-install for %s %s%s\n' "$DIM" "$name" "$version" "$NC"
+        (cd / && sh "$tmp/scripts/post-install" "$name" "$version") \
+            || printf '%srpack: post-install script failed (continuing)%s\n' "$YELLOW" "$NC" >&2
+    fi
+
+    mkdir -p "$RPACK_DB"
+    {
+        printf 'name=%s\n' "$name"
+        printf 'version=%s\n' "$version"
+        printf 'description=%s\n' "$desc"
+        printf 'package=%s\n' "$pkg"
+    } > "$RPACK_DB/$name"
+    (cd "$tmp/data" && find . -type f | sed 's|^\./||' | sort) \
+        > "$RPACK_DB/$name.files" 2>/dev/null || true
+    chmod 644 "$RPACK_DB/$name" "$RPACK_DB/$name.files" 2>/dev/null || true
+
+    rm -rf "$tmp"
+    printf '%sInstalled%s %s %s - %s\n' "$GREEN" "$NC" "$name" "$version" "$desc"
+}
+
+rpack_installed() { [ -f "$RPACK_DB/$1" ]; }
+
+remove_rpack() {
+    name=$1
+    db="$RPACK_DB/$name"
+    [ -f "$db" ] || return 1
+    list="$RPACK_DB/$name.files"
+    if [ -f "$list" ]; then
+        while IFS= read -r f; do
+            case "$f" in ''|/*|*..*) continue ;; esac
+            rm -f "/$f" 2>/dev/null || true
+        done < "$list"
+        # remove directories that became empty, deepest first
+        t=$(mktemp -d /tmp/rpack-rm.XXXXXX) || return 0
+        sed 's|/[^/]*$||' "$list" | sort -ru > "$t/dirs"
+        while IFS= read -r d; do
+            case "$d" in ''|.|*..*) continue ;; esac
+            rmdir "/$d" 2>/dev/null || true
+        done < "$t/dirs"
+        rm -rf "$t"
+    fi
+    rm -f "$db" "$list"
+    printf '%sRemoved%s %s\n' "$GREEN" "$NC" "$name"
 }
 
 cmd_status() {
@@ -131,11 +239,17 @@ cmd_upgrade() {
 
 cmd_install() {
     need_apk
-    [ $# -ge 1 ] || die "usage: rpack install <package|file.apk...>"
+    [ $# -ge 1 ] || die "usage: rpack install <package|file.apk|file.rpack|url.rpack...>"
     local_args=
     repo_args=
+    rpack_args=
     for a in "$@"; do
-        if is_local_apk "$a"; then
+        if is_rpack_url "$a"; then
+            f=$(fetch_rpack_url "$a") || return 2
+            rpack_args="$rpack_args $f"
+        elif is_rpack "$a"; then
+            rpack_args="$rpack_args $a"
+        elif is_local_apk "$a"; then
             local_args="$local_args $a"
         else
             repo_args="$repo_args $a"
@@ -150,6 +264,12 @@ cmd_install() {
         # shellcheck disable=SC2086
         "$APK_BIN" add --allow-untrusted $local_args || rc=$?
     fi
+    if [ -n "${rpack_args# }" ]; then
+        # shellcheck disable=SC2086
+        for a in $rpack_args; do
+            install_rpack "$a" || rc=$?
+        done
+    fi
     if [ "$rc" -ne 0 ]; then
         if [ -n "${repo_args# }" ]; then
             printf '\nrpack: install failed. Run "pkg doctor" to check DNS, repositories and indexes.\n' >&2
@@ -162,7 +282,20 @@ cmd_install() {
 cmd_remove() {
     need_apk
     [ $# -ge 1 ] || die "usage: rpack remove <package...>"
-    "$APK_BIN" del "$@"
+    apk_args=
+    rc=0
+    for a in "$@"; do
+        if rpack_installed "$a"; then
+            remove_rpack "$a" || rc=$?
+        else
+            apk_args="$apk_args $a"
+        fi
+    done
+    if [ -n "${apk_args# }" ]; then
+        # shellcheck disable=SC2086
+        "$APK_BIN" del $apk_args || rc=$?
+    fi
+    return "$rc"
 }
 
 cmd_search() {
@@ -174,7 +307,19 @@ cmd_search() {
 cmd_info() {
     need_apk
     [ $# -ge 1 ] || die "usage: rpack info <package...>"
-    "$APK_BIN" info "$@"
+    apk_args=
+    for a in "$@"; do
+        if rpack_installed "$a"; then
+            printf '%s%s%s\n' "$BOLD" "$a" "$NC"
+            sed 's/^/  /' "$RPACK_DB/$a"
+        else
+            apk_args="$apk_args $a"
+        fi
+    done
+    if [ -n "${apk_args# }" ]; then
+        # shellcheck disable=SC2086
+        "$APK_BIN" info $apk_args
+    fi
 }
 
 cmd_depends() {

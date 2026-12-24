@@ -35,10 +35,13 @@ options:
   --toggle OPT      XKB toggle option (default: grp:alt_shift_toggle,grp_led:scroll)
   --font NAME       TER16x32 | SUN12x22 | 8x16 (default: TER16x32)
   --data-size SIZE  size for the data partition, e.g. 50G (default: half disk)
+  --swap-size SIZE  swapfile size, e.g. 2G or 512M; 0 disables (default: 2G)
+  --encrypt-data    LUKS2-encrypt the data partition (asks for a passphrase)
   --yes, -y         skip the interactive settings prompts and final confirmation
   --help            this text
 
-Passwords are prompted twice (root and user) and never stored.
+Passwords are prompted (root, user, and a data passphrase with
+--encrypt-data) and never stored.
 EOF
 }
 
@@ -55,6 +58,8 @@ KEYMAP=us,ru
 TOGGLE=grp:alt_shift_toggle,grp_led:scroll
 FONT=TER16x32
 DATA_SIZE=""
+SWAP_SIZE=""
+ENCRYPT_DATA=0
 ASSUME_YES=0
 
 while [ $# -gt 0 ]; do
@@ -68,6 +73,8 @@ while [ $# -gt 0 ]; do
         --toggle) [ $# -ge 2 ] || die "--toggle needs a value"; TOGGLE=$2; shift ;;
         --font) [ $# -ge 2 ] || die "--font needs a value"; FONT=$2; shift ;;
         --data-size) [ $# -ge 2 ] || die "--data-size needs a value"; DATA_SIZE=$2; shift ;;
+        --swap-size) [ $# -ge 2 ] || die "--swap-size needs a value"; SWAP_SIZE=$2; shift ;;
+        --encrypt-data) ENCRYPT_DATA=1 ;;
         --yes|-y) ASSUME_YES=1 ;;
         --help|-h) usage; exit 0 ;;
         *) die "unknown option: $1" ;;
@@ -214,6 +221,29 @@ if [ -n "$DATA_SIZE" ]; then
     DATA_SECTORS=$((n * m))
 fi
 
+# --swap-size: plain megabytes or a G/M/T suffix; empty keeps the backend
+# default (2G), 0 disables swap entirely.
+SWAP_MB=
+if [ -n "$SWAP_SIZE" ]; then
+    case "$SWAP_SIZE" in
+        0|off|none|OFF|NONE) SWAP_MB=0 ;;
+        *[!0-9GgMmTt]*) die "invalid --swap-size: $SWAP_SIZE (use e.g. 2G, 512M or 0)" ;;
+    esac
+    if [ "$SWAP_MB" != "0" ]; then
+        n=${SWAP_SIZE%?}
+        u=${SWAP_SIZE#"$n"}
+        case "$n" in
+            ''|*[!0-9]*) die "invalid --swap-size: $SWAP_SIZE" ;;
+        esac
+        case "$u" in
+            G|g) SWAP_MB=$((n * 1024)) ;;
+            M|m) SWAP_MB=$n ;;
+            T|t) SWAP_MB=$((n * 1024 * 1024)) ;;
+            *)   SWAP_MB=$SWAP_SIZE ;;
+        esac
+    fi
+fi
+
 ask_pass() {
     # ask_pass <prompt> <var>
     printf '%s%s%s: ' "$CYAN" "$1" "$NC"
@@ -236,6 +266,14 @@ ask_pass "Password for $USERNAME" USER_PASS
 ask_pass "Repeat $USERNAME password" USER_PASS2
 [ "$USER_PASS" = "$USER_PASS2" ] || die "user passwords do not match"
 
+DATA_PASS=""
+if [ "$ENCRYPT_DATA" = 1 ]; then
+    ask_pass "Data partition passphrase (LUKS)" DATA_PASS
+    [ -n "$DATA_PASS" ] || die "empty data passphrase"
+    ask_pass "Repeat data passphrase" DATA_PASS2
+    [ "$DATA_PASS" = "$DATA_PASS2" ] || die "data passphrases do not match"
+fi
+
 if [ "$INSTALL_MODE" = auto ] && [ "$ASSUME_YES" = 0 ]; then
     echo
     printf '%sAbout to partition %s (%s, %s firmware).\n' "$YELLOW" "$DISK" "$FW" "$HOSTNAME"
@@ -256,6 +294,7 @@ printf '%s    hostname: %s   user: %s   keymap: %s   font: %s%s\n' "$BOLD" "$HOS
 {
     printf '%s\n' "$ROOT_PASS"
     printf '%s\n' "$USER_PASS"
+    printf '%s\n' "$DATA_PASS"
 } | env \
     INSTALL_MODE="$INSTALL_MODE" \
     CHOSEN_DISK="$DISK" \
@@ -267,6 +306,8 @@ printf '%s    hostname: %s   user: %s   keymap: %s   font: %s%s\n' "$BOLD" "$HOS
     CFG_KEYMAP_OPT="$TOGGLE" \
     CFG_FONT="$FONT" \
     DATA_SECTORS="$DATA_SECTORS" \
+    SWAP_MB="$SWAP_MB" \
+    ENCRYPT_DATA="$ENCRYPT_DATA" \
     FW="$FW" \
     /bin/sh "$BACKEND"
 rc=$?
