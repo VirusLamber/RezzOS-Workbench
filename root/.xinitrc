@@ -36,6 +36,14 @@ if [ -x /usr/bin/rcomp ]; then
     rcomp &
 fi
 
+if command -v pulseaudio >/dev/null 2>&1; then
+    pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1 || true
+fi
+
+if command -v blueman-applet >/dev/null 2>&1; then
+    blueman-applet >/dev/null 2>&1 &
+fi
+
 if command -v startlxqt >/dev/null 2>&1; then
     exec startlxqt
 fi

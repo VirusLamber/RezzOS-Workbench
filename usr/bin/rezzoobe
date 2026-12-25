@@ -1,0 +1,45 @@
+#!/bin/sh
+# rezzoobe - first-run wizard for the LXQt desktop.
+# Runs once per user from XDG autostart; skipped on non-LXQt builds.
+
+[ -f /etc/lxqt-desktop ] || exit 0
+
+FLAG="$HOME/.oobe-done"
+[ -f "$FLAG" ] && exit 0
+
+command -v zenity >/dev/null 2>&1 || { : > "$FLAG"; exit 0; }
+
+export DISPLAY=${DISPLAY:-:0}
+
+zenity --info --title="RezzOS" --width=480 \
+    --text="<b>Добро пожаловать в RezzOS 1.0DE!</b>\n\nЭто первый запуск системы.\nЗдесь можно быстро настроить Wi-Fi, звук и принтер." \
+    2>/dev/null
+
+choice=$(zenity --list --title="RezzOS — настройка" --width=420 --height=260 \
+    --text="Что настроить?" --column="Действие" \
+    "Настроить Wi-Fi" "Проверить звук" "Настроить принтер" "Всё готово" 2>/dev/null)
+
+case "$choice" in
+    "Настроить Wi-Fi")
+        if command -v qterminal >/dev/null 2>&1; then
+            qterminal -e /bin/sh -c 'sudo rezzwifi; echo; echo "Нажми Enter"; read _' &
+        else
+            xterm -e /bin/sh -c 'sudo rezzwifi; exec sh' &
+        fi
+        ;;
+    "Проверить звук")
+        zenity --info --title="Звук" --text="Тестовый сигнал..." 2>/dev/null &
+        sleep 0.3
+        sudo rezzaudio test 2>/dev/null
+        ;;
+    "Настроить принтер")
+        if command -v system-config-printer >/dev/null 2>&1; then
+            system-config-printer &
+        else
+            zenity --info --title="Принтеры" --text="CUPS не установлен.\nУстанови: rpack install cups" 2>/dev/null
+        fi
+        ;;
+esac
+
+: > "$FLAG" 2>/dev/null || true
+exit 0

@@ -382,7 +382,7 @@ if [ -f sbin/apk.static ]; then
         : > "$ROOTFS_DIR/etc/workbench"
     elif [ "$LXQT" = 1 ]; then
         log "Installing LXQt desktop (lxqt-desktop metapackage)"
-        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add lxqt-desktop numix-icon-theme-circle numix-themes-openbox numix-themes-gtk2 numix-themes-gtk3 kvantum kvantum-themes kvantum-theme-adapta feh scrot zenity helix rofi menu-cache gvfs gcc dillo xrandr
+        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add lxqt-desktop numix-icon-theme-circle numix-themes-openbox numix-themes-gtk2 numix-themes-gtk3 kvantum kvantum-themes kvantum-theme-adapta cups cups-filters ghostscript hplip system-config-printer pulseaudio pulseaudio-alsa pavucontrol connman blueman feh scrot zenity helix rofi menu-cache dillo xrandr
         # lxqt-session ships no default WM; without window_manager= in
         # session.conf it stalls on the WM picker and never starts the panel.
         if [ -f "$ROOTFS_DIR/usr/share/lxqt/session.conf" ]; then
@@ -399,6 +399,17 @@ if [ -f sbin/apk.static ]; then
         if [ -f "$OBRC" ]; then
             sed -i 's|<name>Clearlooks</name>|<name>Numix</name>|' "$OBRC"
         fi
+        # Add the network applet to the default LXQt panel.
+        PANEL_CONF="$ROOTFS_DIR/usr/share/lxqt/panel.conf"
+        if [ -f "$PANEL_CONF" ]; then
+            sed -i 's|^plugins=\(.*\)$|plugins=\1,network|' "$PANEL_CONF"
+            printf '\n[network]\ntype=network\nalignment=Right\n' >> "$PANEL_CONF"
+        fi
+        # LXQt-only runit services (printing, connman networking).
+        mkdir -p "$ROOTFS_DIR/etc/runit/runsvdir/default"
+        for svc in cups connman; do
+            ln -sfn "/etc/sv/$svc" "$ROOTFS_DIR/etc/runit/runsvdir/default/$svc"
+        done
         : > "$ROOTFS_DIR/etc/lxqt-desktop"
     else
         fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add feh scrot zenity helix rofi menu-cache gvfs gcc dillo dunst

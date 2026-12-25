@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=RezzOS First Run
+Comment=First-run setup wizard
+Exec=/usr/bin/rezzoobe
+Terminal=false
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
