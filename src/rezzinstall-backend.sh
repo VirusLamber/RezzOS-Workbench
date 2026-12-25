@@ -22,6 +22,9 @@ cleanup() {
     trap - EXIT
     sync 2>/dev/null || true
     if [ -n "$TARGET_MOUNT" ] && [ -d "$TARGET_MOUNT" ]; then
+        # An active swapfile on the target keeps it busy and blocks umount.
+        swapoff "$TARGET_MOUNT/mnt/disk/swapfile" 2>/dev/null || true
+        swapoff "$TARGET_MOUNT/swapfile" 2>/dev/null || true
         for cl_m in boot/efi sys/firmware/efi/efivars dev/pts dev sys proc mnt/disk; do
             umount -f "$TARGET_MOUNT/$cl_m" 2>/dev/null || true
         done
@@ -320,11 +323,11 @@ if ! MKFS_OUT=$(mkfs.ext4 -F -L REZZOS_ROOT "$ROOT_PART" 2>&1); then
 fi
 if [ "$HAVE_DATA" = "1" ] && [ "$ENCRYPT_DATA" = "1" ]; then
     note "Encrypting $DATA_PART with LUKS2"
-    if ! printf '%s\n' "$CFG_DATA_PASS" \
+    if ! printf '%s' "$CFG_DATA_PASS" \
         | cryptsetup luksFormat --type luks2 --batch-mode --key-file - "$DATA_PART"; then
         die "cryptsetup luksFormat failed on $DATA_PART"
     fi
-    if ! printf '%s\n' "$CFG_DATA_PASS" \
+    if ! printf '%s' "$CFG_DATA_PASS" \
         | cryptsetup open --type luks --key-file - "$DATA_PART" "$LUKS_NAME"; then
         die "cryptsetup open failed on $DATA_PART"
     fi

@@ -53,8 +53,34 @@ if [ "$MODE" = disk ]; then
             [ -b "/dev/mapper/$ct_name" ] && continue
             case "$ct_opts" in *luks*) ;; *) continue ;; esac
             echo "Encrypted volume $ct_name detected, unlocking..."
-            cryptsetup open --type luks "$ct_dev" "$ct_name" 2>/dev/null \
-                || echo "WARNING: could not unlock $ct_name (wrong passphrase?)"
+            ct_keyfile=
+            case "$ct_key" in ''|none|-|'""') ;; *) ct_keyfile=$ct_key ;; esac
+            ct_try=0
+            while [ "$ct_try" -lt 3 ]; do
+                if [ -n "$ct_keyfile" ]; then
+                    cryptsetup open --type luks --key-file "$ct_keyfile" "$ct_dev" "$ct_name" 2>/dev/null && break
+                else
+                    printf 'Enter passphrase for %s: ' "$ct_name" > /dev/console
+                    IFS= read -rs ct_pass < /dev/console
+                    printf '\n' > /dev/console
+                    ct_rc=1
+                    for ct_nl in 0 1; do
+                        if [ "$ct_nl" = 1 ]; then
+                            printf '%s\n' "$ct_pass" > "/tmp/.ctkey.$$"
+                        else
+                            printf %s "$ct_pass" > "/tmp/.ctkey.$$"
+                        fi
+                        cryptsetup open --type luks --key-file "/tmp/.ctkey.$$" "$ct_dev" "$ct_name" 2>/dev/null
+                        ct_rc=$?
+                        [ "$ct_rc" -eq 0 ] && break
+                    done
+                    rm -f "/tmp/.ctkey.$$"
+                    [ "$ct_rc" -eq 0 ] && break
+                fi
+                ct_try=$((ct_try + 1))
+                [ "$ct_try" -lt 3 ] && echo "Wrong passphrase, try again." > /dev/console
+            done
+            [ -b "/dev/mapper/$ct_name" ] || echo "WARNING: could not unlock $ct_name" > /dev/console
         done < /etc/crypttab
     fi
     mount -a 2>/dev/null || true
