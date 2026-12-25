@@ -382,11 +382,21 @@ if [ -f sbin/apk.static ]; then
         : > "$ROOTFS_DIR/etc/workbench"
     elif [ "$LXQT" = 1 ]; then
         log "Installing LXQt desktop (lxqt-desktop metapackage)"
-        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add lxqt-desktop feh scrot zenity helix rofi menu-cache gvfs gcc dillo xrandr
+        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add lxqt-desktop numix-icon-theme-circle kvantum kvantum-themes kvantum-theme-adapta feh scrot zenity helix rofi menu-cache gvfs gcc dillo xrandr
         # lxqt-session ships no default WM; without window_manager= in
         # session.conf it stalls on the WM picker and never starts the panel.
         if [ -f "$ROOTFS_DIR/usr/share/lxqt/session.conf" ]; then
             sed -i '0,/^\[General\]/s//[General]\nwindow_manager=openbox/' "$ROOTFS_DIR/usr/share/lxqt/session.conf"
+        fi
+        # Point the LXQt icon theme at Numix-Circle for panel and Qt apps.
+        LXQT_CONF="$ROOTFS_DIR/usr/share/lxqt/lxqt.conf"
+        if [ -f "$LXQT_CONF" ]; then
+            if grep -q '^\[Appearance\]' "$LXQT_CONF"; then
+                grep -q '^icon_theme=' "$LXQT_CONF" || \
+                    sed -i '0,/^\[Appearance\]/s//[Appearance]\nicon_theme=Numix-Circle/' "$LXQT_CONF"
+            else
+                printf '\n[Appearance]\nicon_theme=Numix-Circle\n' >> "$LXQT_CONF"
+            fi
         fi
         : > "$ROOTFS_DIR/etc/lxqt-desktop"
     else

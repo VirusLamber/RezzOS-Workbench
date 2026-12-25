@@ -1,5 +1,6 @@
 #!/bin/sh
 export DISPLAY=:0
+export QT_STYLE_OVERRIDE=kvantum
 
 if [ -r "$HOME/.timezone" ]; then
     TZ=$(tr -d ' \t\r\n' < "$HOME/.timezone" 2>/dev/null || true)
