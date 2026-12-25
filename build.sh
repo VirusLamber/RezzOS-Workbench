@@ -422,6 +422,13 @@ if [ -f sbin/apk.static ]; then
             ln -sfn "/etc/sv/$svc" "$ROOTFS_DIR/etc/runit/runsvdir/default/$svc"
         done
         : > "$ROOTFS_DIR/etc/lxqt-desktop"
+        # Sharku the mascot on the live user's desktop.
+        mkdir -p "$ROOTFS_DIR/home/user/Desktop"
+        if [ -f "$REPO_DIR/usr/share/rezzos/sharku.png" ]; then
+            cp -f "$REPO_DIR/usr/share/rezzos/sharku.png" "$ROOTFS_DIR/home/user/Desktop/Sharku.png"
+            chmod 644 "$ROOTFS_DIR/home/user/Desktop/Sharku.png"
+        fi
+        chmod 755 "$ROOTFS_DIR/home" "$ROOTFS_DIR/home/user" "$ROOTFS_DIR/home/user/Desktop" 2>/dev/null || true
     else
         fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add feh scrot zenity helix rofi menu-cache gvfs gcc dillo dunst
     fi

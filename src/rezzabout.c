@@ -115,6 +115,13 @@ main(int argc, char *argv[])
     gtk_container_set_border_width(GTK_CONTAINER(vbox), 20);
     gtk_container_add(GTK_CONTAINER(main_window), vbox);
 
+    if (g_file_test("/usr/share/rezzos/sharku.png", G_FILE_TEST_EXISTS)) {
+        GtkWidget *mascot = gtk_image_new_from_file("/usr/share/rezzos/sharku.png");
+        gtk_widget_set_halign(mascot, GTK_ALIGN_CENTER);
+        gtk_widget_set_size_request(mascot, 128, 96);
+        gtk_box_pack_start(GTK_BOX(vbox), mascot, FALSE, FALSE, 0);
+    }
+
     GtkWidget *title = gtk_label_new(NULL);
     gtk_label_set_markup(GTK_LABEL(title),
                          "<span size='xx-large' weight='bold'>RezzOS</span>");

@@ -664,6 +664,22 @@ pre {
   object-fit: cover;
 }
 
+.mascot {
+  position: absolute;
+  right: -14px;
+  bottom: -26px;
+  z-index: 2;
+  width: clamp(120px, 15vw, 180px);
+  height: auto;
+  filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.45));
+  animation: mascot-bob 7s ease-in-out infinite;
+}
+
+@keyframes mascot-bob {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  50% { transform: translateY(-10px) rotate(-3deg); }
+}
+
 .float-pill {
   position: absolute;
   display: inline-flex;
@@ -2652,6 +2668,15 @@ pre::-webkit-scrollbar-track {
   color: #fb7185;
 }
 
+.not-found-mascot {
+  width: clamp(120px, 20vw, 180px);
+  height: auto;
+  margin: 0 auto 10px;
+  display: block;
+  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.4));
+  animation: mascot-bob 7s ease-in-out infinite;
+}
+
 .not-found .not-found-code {
   max-width: none;
   margin: 0;
@@ -2825,6 +2850,12 @@ pre::-webkit-scrollbar-track {
   .hero-visual {
     max-width: 640px;
     margin: 12px auto 0;
+  }
+
+  .mascot {
+    right: 4px;
+    bottom: -20px;
+    width: 110px;
   }
 
   .float-ssh {
