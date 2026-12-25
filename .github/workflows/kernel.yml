@@ -1,8 +1,9 @@
 name: kernel
 
 # Manual-only: rebuilding the kernel takes ~30-60 min on a hosted runner.
-# Run from Actions -> kernel -> Run workflow, then download the bzImage
-# artifact and place it in the repo root (it is gitignored on purpose).
+# Run from Actions -> kernel -> Run workflow. The resulting bzImage is
+# published to the rolling "kernel-edge" prerelease, which build.sh prefers
+# over the upstream Rezzev kernel when KERNEL_DOWNLOAD=y.
 on:
   workflow_dispatch:
 
@@ -28,3 +29,13 @@ jobs:
           name: bzImage
           path: bzImage
           retention-days: 30
+
+      - name: Publish bzImage to kernel-edge release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view kernel-edge >/dev/null 2>&1 || \
+            gh release create kernel-edge --prerelease \
+              --title "RezzOS kernel (edge)" \
+              --notes "Auto-built from kernel.config by the kernel workflow."
+          gh release upload kernel-edge bzImage --clobber

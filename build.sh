@@ -123,10 +123,17 @@ case "$ans" in
         else
             echo "Downloading..."
             mkdir -p "$REPO_DIR"
-            wget -P "$REPO_DIR/" "https://github.com/Rezzev/RezzOS/releases/download/1.75/bzImage" || {
-                echo "Error: Failed to download bzImage."
-                exit 1
-            }
+            # Prefer our own kernel build (kernel-edge release, produced by
+            # the kernel workflow); fall back to the upstream Rezzev kernel.
+            if ! wget -q --tries=1 --timeout=20 -O "$REPO_DIR/bzImage" \
+                    "https://github.com/VirusLamber/RezzOS-Workbench/releases/download/kernel-edge/bzImage"; then
+                echo "No RezzOS kernel-edge build found, falling back to upstream kernel..."
+                rm -f "$REPO_DIR/bzImage"
+                wget -q -P "$REPO_DIR/" "https://github.com/Rezzev/RezzOS/releases/download/1.75/bzImage" || {
+                    echo "Error: Failed to download bzImage."
+                    exit 1
+                }
+            fi
         fi
         ;;
     n|N)
@@ -435,6 +442,20 @@ if [ -f sbin/apk.static ]; then
         chmod 755 "$ROOTFS_DIR/home" "$ROOTFS_DIR/home/user" "$ROOTFS_DIR/home/user/Desktop" 2>/dev/null || true
     else
         fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add feh scrot zenity helix rofi menu-cache gvfs gcc dillo dunst
+    fi
+
+    # Trim firmware blobs the desktop never loads on x86 (ARM phone SoCs,
+    # IPU camera sensors, ICE NICs, CATPT crypto) plus stock LXQt
+    # wallpapers we don't ship. Frees ~80 MB of the live RAM disk.
+    rm -rf "$ROOTFS_DIR/lib/firmware/mediatek" \
+           "$ROOTFS_DIR/lib/firmware/intel/ipu" \
+           "$ROOTFS_DIR/lib/firmware/intel/vsc" \
+           "$ROOTFS_DIR/lib/firmware/intel/ish" \
+           "$ROOTFS_DIR/lib/firmware/intel/ice" \
+           "$ROOTFS_DIR/lib/firmware/intel/catpt" \
+           "$ROOTFS_DIR/lib/firmware/intel/avs" 2>/dev/null || true
+    if [ "$LXQT" = 1 ]; then
+        find "$ROOTFS_DIR/usr/share/lxqt/wallpapers" -type f ! -name 'rezzos-dark.png' -delete 2>/dev/null || true
     fi
 fi
 

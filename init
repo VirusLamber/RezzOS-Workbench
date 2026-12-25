@@ -87,6 +87,28 @@ if [ "$MODE" = disk ]; then
     swapon -a 2>/dev/null || true
 fi
 
+# zram: compressed swap backed by RAM. No-op on kernels built without
+# CONFIG_ZRAM (e.g. the stock upstream bzImage).
+if [ -w /sys/class/zram-control/hot_add ]; then
+    for id in 0 1 2 3 4 5 6 7; do
+        [ -b "/dev/zram$id" ] && continue
+        echo "$id" > /sys/class/zram-control/hot_add 2>/dev/null
+        [ -b "/dev/zram$id" ] && break
+    done
+    ZDEV=$(ls /dev/zram[0-9]* 2>/dev/null | head -1)
+    if [ -n "$ZDEV" ]; then
+        ZSYSFS="/sys/block/$(basename "$ZDEV")"
+        echo lz4 > "$ZSYSFS/comp_algorithm" 2>/dev/null \
+            || echo lzo > "$ZSYSFS/comp_algorithm" 2>/dev/null || true
+        ZKB=$(awk '/^MemTotal:/{print $2}' /proc/meminfo)
+        [ -n "$ZKB" ] && echo $((ZKB * 1024)) > "$ZSYSFS/disksize" 2>/dev/null || true
+        if mkswap "$ZDEV" >/dev/null 2>&1 && swapon -p 100 "$ZDEV" 2>/dev/null; then
+            echo 100 > /proc/sys/vm/swappiness 2>/dev/null || true
+            echo "zram swap enabled on $ZDEV" > /dev/console
+        fi
+    fi
+fi
+
 if [ "$MODE" = disk ]; then
     SAVED_HN=$(head -n 1 /etc/hostname 2>/dev/null | tr -d '[:space:]')
     case "$SAVED_HN" in
