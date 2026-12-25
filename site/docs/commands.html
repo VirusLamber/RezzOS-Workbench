@@ -29,9 +29,9 @@
 
   <div class="release-bar">
     <div class="container">
-      <a href="https://github.com/VirusLamber/RezzOS-Workbench/releases/tag/v0.2.0-workbench" target="_blank" rel="noopener">
+      <a href="https://github.com/VirusLamber/RezzOS-Workbench/releases/tag/v1.1-de" target="_blank" rel="noopener">
         <span class="release-bar-tag">New</span>
-        <span>RezzOS Workbench 0.2.0 is available</span>
+        <span>RezzOS 1.1DE is available</span>
         <span class="release-bar-link">View release <span aria-hidden="true">→</span></span>
       </a>
     </div>
@@ -127,7 +127,7 @@ pkg repo list</code></pre>
             <tbody>
               <tr><td><code>pkg status</code></td><td>Show index cache and repository state</td></tr>
               <tr><td><code>pkg update</code></td><td>Refresh APK indexes from configured repositories</td></tr>
-              <tr><td><code>pkg upgrade</code></td><td>Upgrade installed packages</td></tr>
+              <tr><td><code>pkg upgrade</code>, <code>pkg outdated</code></td><td>Upgrade installed packages, or list packages with newer versions available</td></tr>
               <tr><td><code>pkg install &lt;name&gt;</code></td><td>Install a package or a local <code>./file.apk</code></td></tr>
               <tr><td><code>pkg remove &lt;name&gt;</code></td><td>Remove an installed package</td></tr>
               <tr><td><code>pkg search</code>, <code>pkg info</code>, <code>pkg depends</code></td><td>Search indexes and inspect package metadata or dependencies</td></tr>
@@ -151,7 +151,7 @@ pkg repo list</code></pre>
               <tr><td><code>rezzports [-a] [filter]</code></td><td>Listening sockets with owning process from <code>/proc</code>; filter by port or process name.</td></tr>
               <tr><td><code>rezzfetch [--logo FILE]</code></td><td>System information banner with the RezzOS logo or a custom logo.</td></tr>
               <tr><td><code>rezzhelp [name|-s word]</code></td><td>Offline reference for every built-in utility.</td></tr>
-              <tr><td><code>rezzhw</code>, <code>rezzusb</code>, <code>rezzwifi</code>, <code>rezzaudio</code>, <code>rezztz</code></td><td>Hardware, removable media, Wi-Fi, audio and timezone utilities.</td></tr>
+              <tr><td><code>rezzhw</code>, <code>rezzusb</code>, <code>rezzwifi</code>, <code>rezzaudio</code>, <code>rezztz</code>, <code>brightness</code>, <code>fw</code></td><td>Hardware, removable media, Wi-Fi, audio, backlight, firewall and timezone utilities. <code>fw</code> manages the nftables ruleset (<code>status|reload|allow|deny</code>).</td></tr>
               <tr><td><code>rsv list|available|status|log|up|down|restart|enable|disable|create</code></td><td>Manage runit services under <code>/etc/sv</code>.</td></tr>
               <tr><td><code>swap create|status</code>, <code>font list|set|current</code></td><td>Create/inspect swap, or switch built-in console fonts.</td></tr>
             </tbody>

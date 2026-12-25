@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RezzOS Workbench — a minimal, persistent Linux workstation for developers</title>
-  <meta name="description" content="RezzOS Workbench is a compact, persistent Linux workstation built on Linux 6.6.40, BusyBox, musl, runit and apk. Boot a real ext4 root in QEMU, with a JWM desktop, SSH, VNC/noVNC and a unified pkg package manager.">
+  <meta name="description" content="RezzOS is a compact, persistent Linux OS built on Linux 6.6.40, BusyBox, musl, runit and apk. Editions range from a console-first JWM workbench to a full LXQt desktop (v1.1DE) with Wi-Fi, Bluetooth, printers and sound — all under ~511 MB.">
   <meta name="theme-color" content="#08090c">
   <meta property="og:type" content="website">
   <meta property="og:title" content="RezzOS Workbench">
-  <meta property="og:description" content="A minimal, persistent Linux workstation for developers. Linux 6.6.40, ext4 root, JWM desktop, SSH, VNC/noVNC and pkg.">
+  <meta property="og:description" content="A minimal, persistent Linux OS for developers. Linux 6.6.40, ext4 root, JWM or LXQt desktop, SSH, VNC/noVNC and pkg.">
   <meta property="og:url" content="https://viruslamber.github.io/RezzOS-Workbench/">
   <link rel="canonical" href="https://viruslamber.github.io/RezzOS-Workbench/">
   <meta property="og:site_name" content="RezzOS Workbench">
@@ -29,9 +29,9 @@
 
   <div class="release-bar">
     <div class="container">
-      <a href="https://github.com/VirusLamber/RezzOS-Workbench/releases/tag/v0.2.0-workbench" target="_blank" rel="noopener">
+      <a href="https://github.com/VirusLamber/RezzOS-Workbench/releases/tag/v1.1-de" target="_blank" rel="noopener">
         <span class="release-bar-tag">New</span>
-        <span>RezzOS Workbench 0.2.0 is available</span>
+        <span>RezzOS 1.1DE is available</span>
         <span class="release-bar-link">View release <span aria-hidden="true">→</span></span>
       </a>
     </div>
@@ -83,8 +83,8 @@
             <span>Linux 6.6.40 · BusyBox · musl · runit · apk</span>
           </p>
           <h1>A minimal Linux workstation that <span class="grad">remembers your work.</span></h1>
-          <p class="hero-kicker">RezzOS Workbench 0.2.0</p>
-          <p class="lead">A compact, persistent developer OS for QEMU. Real ext4 root, a lightweight JWM desktop, SSH and a browser console — install packages, compile code and reboot without losing a thing.</p>
+          <p class="hero-kicker">RezzOS 1.1DE · LXQt desktop edition</p>
+          <p class="lead">A compact, persistent Linux OS for QEMU. Real ext4 root, SSH and a browser console — pick the console-first JWM workbench or the full LXQt desktop with Wi-Fi, Bluetooth, printers and sound. Install packages, compile code and reboot without losing a thing.</p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="#download">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/></svg>
@@ -131,7 +131,7 @@
           </div>
           <div>
             <dt>Live rootfs</dt>
-            <dd>~366 MB compressed</dd>
+            <dd>~480 MB compressed (LXQt)</dd>
           </div>
           <div>
             <dt>Default VM</dt>
@@ -156,18 +156,18 @@
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3a9 9 0 0 1 9 9"/></svg>
               </span>
               <div>
-                <span class="release-pill">Latest release · v0.2.0-workbench</span>
+                <span class="release-pill">Latest release · v1.1-de</span>
                 <h3>Live ISO</h3>
               </div>
             </div>
             <p>Bootable x86_64 image with BIOS and UEFI support. Run RezzOS Workbench in QEMU or write it to a USB drive.</p>
             <ul class="asset-meta">
-              <li><span>File</span><code>rezzos.iso</code></li>
-              <li><span>Size</span><span>394 MB</span></li>
+              <li><span>File</span><code>rezzos-lxqt-1.1de.iso</code></li>
+              <li><span>Size</span><span>511 MB</span></li>
               <li><span>Boot</span><span>BIOS + UEFI</span></li>
             </ul>
             <div class="download-actions">
-              <a class="btn btn-primary" href="https://github.com/VirusLamber/RezzOS-Workbench/releases/download/v0.2.0-workbench/rezzos.iso" target="_blank" rel="noopener">
+              <a class="btn btn-primary" href="https://github.com/VirusLamber/RezzOS-Workbench/releases/download/v1.1-de/rezzos-lxqt-1.1de.iso" target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/></svg>
                 <span>Download ISO</span>
               </a>
@@ -184,7 +184,7 @@
                 <svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg>
               </span>
               <div>
-                <span class="card-label">Persistent VM bundle</span>
+                <span class="card-label">Workbench bundle · v0.2.0</span>
                 <h3>Kernel, disk image &amp; launcher</h3>
               </div>
             </div>
@@ -241,7 +241,7 @@
             </span>
             <span class="verify-summary-copy">
               <strong>Verify your download</strong>
-              <span>SHA-256 checksums for the v0.2.0-workbench assets</span>
+              <span>SHA-256 checksums for the v0.2.0-workbench bundle</span>
             </span>
             <span class="verify-toggle" aria-hidden="true"></span>
           </summary>
@@ -289,7 +289,7 @@
             <h3>Before you boot</h3>
             <p>Default guest accounts are <code>root/rezzos</code> and <code>user/rezzos</code> for local development only. Change them with <code>passwd</code> and keep forwarded ports bound to localhost.</p>
             <p>The newest fixes land on <code>main</code> first. Build from source, or check the GitHub repository, to track development changes.</p>
-            <p class="release-note">Latest tagged release: <strong>0.2.0</strong> · December 24, 2026 · GPL-3.0</p>
+            <p class="release-note">Latest tagged release: <strong>1.1DE</strong> · December 25, 2026 · GPL-3.0</p>
           </div>
         </div>
       </div>
