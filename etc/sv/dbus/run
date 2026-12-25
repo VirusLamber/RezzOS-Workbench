@@ -1,3 +1,10 @@
 #!/bin/sh
-mkdir -p /run/dbus /var/run/dbus
+mkdir -p /run/dbus /var/run/dbus /var/lib/dbus
+# dbus-daemon refuses to start without a machine-id; generate one per boot
+# (live image) or keep the persisted one (installed system).
+if [ ! -s /etc/machine-id ] && [ ! -s /var/lib/dbus/machine-id ]; then
+    tr -d -- '-' < /proc/sys/kernel/random/uuid > /etc/machine-id 2>/dev/null || true
+fi
+[ -s /etc/machine-id ] && [ ! -e /var/lib/dbus/machine-id ] && \
+    ln -sf /etc/machine-id /var/lib/dbus/machine-id 2>/dev/null || true
 exec dbus-daemon --system --nofork

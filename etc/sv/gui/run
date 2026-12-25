@@ -16,6 +16,13 @@ GUI_USER=$(awk -F: '$3 == 1000 {print $1; exit}' /etc/passwd 2>/dev/null)
 if [ -n "$GUI_USER" ]; then
     GUI_HOME=$(awk -F: -v u="$GUI_USER" '$1 == u {print $6; exit}' /etc/passwd 2>/dev/null)
     GUI_HOME="${GUI_HOME:-/home/$GUI_USER}"
+    # LXQt sessions need a writable home (config, pulseaudio). The rootfs is
+    # packed with --owner 0:0, so hand the home directory to the GUI user.
+    if [ -f /etc/lxqt-desktop ]; then
+        GUI_UID=$(awk -F: -v u="$GUI_USER" '$1 == u {print $3; exit}' /etc/passwd 2>/dev/null)
+        mkdir -p "$GUI_HOME" 2>/dev/null || true
+        [ -n "$GUI_UID" ] && chown -R "$GUI_UID:$GUI_UID" "$GUI_HOME" 2>/dev/null || true
+    fi
     if [ -d "$GUI_HOME" ]; then
         export HOME="$GUI_HOME"
         export USER="$GUI_USER"
