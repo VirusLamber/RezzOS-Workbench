@@ -383,6 +383,11 @@ if [ -f sbin/apk.static ]; then
     elif [ "$LXQT" = 1 ]; then
         log "Installing LXQt desktop (lxqt-desktop metapackage)"
         fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add lxqt-desktop feh scrot zenity helix rofi menu-cache gvfs gcc dillo xrandr
+        # lxqt-session ships no default WM; without window_manager= in
+        # session.conf it stalls on the WM picker and never starts the panel.
+        if [ -f "$ROOTFS_DIR/usr/share/lxqt/session.conf" ]; then
+            sed -i '0,/^\[General\]/s//[General]\nwindow_manager=openbox/' "$ROOTFS_DIR/usr/share/lxqt/session.conf"
+        fi
         : > "$ROOTFS_DIR/etc/lxqt-desktop"
     else
         fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add feh scrot zenity helix rofi menu-cache gvfs gcc dillo dunst
