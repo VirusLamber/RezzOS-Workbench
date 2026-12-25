@@ -19,7 +19,7 @@ jobs:
             build-essential wget curl ca-certificates cpio gzip \
             qemu-utils qemu-system-x86 ovmf \
             e2fsprogs fakeroot \
-            grub-common grub-pc-bin grub-efi-amd64-bin xorriso \
+            grub-common grub-pc-bin grub-efi-amd64-bin xorriso mtools \
             pkg-config libgtk-3-dev \
             libx11-dev libxft-dev libxext-dev libxrender-dev \
             libxcomposite-dev libxdamage-dev libxfixes-dev
@@ -54,7 +54,7 @@ jobs:
             build-essential wget curl ca-certificates cpio gzip \
             qemu-utils qemu-system-x86 ovmf \
             e2fsprogs fakeroot \
-            grub-common grub-pc-bin grub-efi-amd64-bin xorriso \
+            grub-common grub-pc-bin grub-efi-amd64-bin xorriso mtools \
             pkg-config libgtk-3-dev \
             libx11-dev libxft-dev libxext-dev libxrender-dev \
             libxcomposite-dev libxdamage-dev libxfixes-dev
