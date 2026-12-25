@@ -18,7 +18,7 @@
   <a href="https://github.com/VirusLamber/RezzOS-Workbench/actions/workflows/build.yml"><img src="https://github.com/VirusLamber/RezzOS-Workbench/actions/workflows/build.yml/badge.svg" alt="CI build status"></a>
   <img src="https://img.shields.io/badge/kernel-6.6.40-blue" alt="Kernel 6.6.40">
   <img src="https://img.shields.io/badge/license-GPL--3.0-green" alt="GPL-3.0">
-  <img src="https://img.shields.io/badge/ISO-~511%20MB-informational" alt="ISO size ~511 MB">
+  <img src="https://img.shields.io/badge/ISO-~522%20MB-informational" alt="ISO size ~511 MB">
 </p>
 
 <p align="center">
@@ -97,7 +97,7 @@ packages and your files survive reboots.
 The **LXQt edition** (`v1.1-de`) ships Numix icons + Kvantum theme, custom
 wallpapers, a step-by-step first-run wizard (language → Wi-Fi → sound →
 printer), connman networking, blueman Bluetooth, CUPS printing and a
-PulseAudio volume applet — all inside ~500 MB.
+PulseAudio volume applet — all inside ~525 MB.
 
 <details>
 <summary><b>LXQt edition feature list</b></summary>
