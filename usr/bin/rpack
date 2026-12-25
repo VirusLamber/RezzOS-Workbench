@@ -229,6 +229,32 @@ cmd_status() {
     fi
 }
 
+# Auto-refresh the apk index cache before operations that need fresh data.
+# RPACK_INDEX_MAX_AGE_DAYS overrides the default (3 days).
+INDEX_MAX_AGE_DAYS=${RPACK_INDEX_MAX_AGE_DAYS:-3}
+
+index_newest_age_days() {
+    newest=0
+    for f in "$CACHE"/APKINDEX*; do
+        [ -f "$f" ] || continue
+        mt=$(stat -c %Y "$f" 2>/dev/null || echo 0)
+        [ "$mt" -gt "$newest" ] 2>/dev/null && newest=$mt
+    done
+    [ "$newest" -gt 0 ] 2>/dev/null || { echo 999999; return; }
+    now=$(date +%s 2>/dev/null || echo 0)
+    echo $(( (now - newest) / 86400 ))
+}
+
+ensure_indexes() {
+    need_apk
+    age=$(index_newest_age_days)
+    if [ "$age" -ge "$INDEX_MAX_AGE_DAYS" ] 2>/dev/null; then
+        printf '%spackage indexes are %sd old; refreshing...%s\n' "$DIM" "$age" "$NC"
+        "$APK_BIN" update >/dev/null 2>&1 || \
+            printf '%srpack: apk update failed; continuing with cached indexes%s\n' "$YELLOW" "$NC"
+    fi
+}
+
 cmd_update() {
     need_apk
     "$APK_BIN" update
@@ -243,16 +269,19 @@ cmd_update() {
 
 cmd_upgrade() {
     need_apk
+    ensure_indexes
     "$APK_BIN" upgrade "$@"
 }
 
 cmd_outdated() {
     need_apk
+    ensure_indexes
     "$APK_BIN" version -l '<' 2>/dev/null
 }
 
 cmd_install() {
     need_apk
+    ensure_indexes
     [ $# -ge 1 ] || die "usage: rpack install <package|file.apk|file.rpack|url.rpack...>"
     local_args=
     repo_args=

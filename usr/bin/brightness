@@ -1,0 +1,127 @@
+#!/bin/sh
+# brightness - get/set LCD backlight brightness
+#
+# usage:
+#   brightness              show current brightness (percent)
+#   brightness get          same as above
+#   brightness set <0-100>  set brightness percent (persisted to /etc/brightness)
+#   brightness up [step]    increase by step percent (default 10)
+#   brightness down [step]  decrease by step percent (default 10)
+#   brightness max|min      full / lowest backlight level
+#   brightness restore      apply /etc/brightness (used by udev rule at boot)
+
+set -u
+
+# Mutating commands need root; desktop users are in wheel with NOPASSWD sudo.
+case "${1:-get}" in
+    set|up|down|max|min|off|on)
+        if [ "$(id -u 2>/dev/null)" != "0" ] && command -v sudo >/dev/null 2>&1; then
+            exec sudo "$0" "$@"
+        fi
+        ;;
+esac
+
+BACKLIGHT_DIR=/sys/class/backlight
+STATE_FILE=/etc/brightness
+STEP_DEFAULT=10
+
+usage() {
+    cat <<'EOF'
+brightness - LCD backlight control
+
+usage:
+  brightness              show current brightness (percent)
+  brightness get          same as above
+  brightness set <0-100>  set brightness percent (persisted)
+  brightness up [step]    increase (default step 10)
+  brightness down [step]  decrease (default step 10)
+  brightness max|min      full / lowest level
+  brightness restore      re-apply /etc/brightness (boot/udev hook)
+EOF
+    exit "${1:-0}"
+}
+
+die() { echo "brightness: $*" >&2; exit 2; }
+
+find_device() {
+    for d in "$BACKLIGHT_DIR"/*; do
+        [ -d "$d" ] || continue
+        [ -r "$d/max_brightness" ] && [ -w "$d/brightness" ] 2>/dev/null && { echo "$d"; return 0; }
+        [ -r "$d/max_brightness" ] && [ -r "$d/brightness" ] && { echo "$d"; return 0; }
+    done
+    return 1
+}
+
+read_pair() { # -> "current max"
+    dev=$1
+    cur=$(cat "$dev/brightness" 2>/dev/null | tr -d '[:space:]')
+    max=$(cat "$dev/max_brightness" 2>/dev/null | tr -d '[:space:]')
+    case "$cur$max" in ''|*[!0-9]*) return 1 ;; esac
+    [ "$max" -gt 0 ] 2>/dev/null || return 1
+    echo "$cur $max"
+}
+
+current_pct() {
+    dev=$(find_device) || return 1
+    set -- $(read_pair "$dev") || return 1
+    cur=$1; max=$2
+    pct=$((cur * 100 / max))
+    echo "$pct"
+}
+
+write_pct() { # <0-100>
+    pct=$1
+    case "$pct" in ''|*[!0-9]*) die "percent must be 0-100" ;; esac
+    [ "$pct" -ge 0 ] && [ "$pct" -le 100 ] 2>/dev/null || die "percent must be 0-100"
+    dev=$(find_device) || die "no backlight device found"
+    set -- $(read_pair "$dev") || die "cannot read $dev"
+    cur=$1; max=$2
+    val=$((max * pct / 100))
+    [ "$val" -lt 1 ] && [ "$pct" -gt 0 ] && val=1
+    [ "$val" -gt "$max" ] && val=$max
+    echo "$val" > "$dev/brightness" 2>/dev/null || die "cannot write $dev/brightness (try as root)"
+    echo "$pct" > "$STATE_FILE" 2>/dev/null || true
+    echo "brightness: ${pct}%"
+}
+
+cmd=${1:-get}
+case "$cmd" in
+    get|status|'')
+        pct=$(current_pct) || die "no backlight device found"
+        echo "${pct}%"
+        ;;
+    set)
+        [ -n "${2:-}" ] || usage 1
+        write_pct "$2"
+        ;;
+    up|down)
+        step=${2:-$STEP_DEFAULT}
+        case "$step" in ''|*[!0-9]*) die "step must be a number" ;; esac
+        pct=$(current_pct) || die "no backlight device found"
+        if [ "$cmd" = up ]; then
+            new=$((pct + step))
+        else
+            new=$((pct - step))
+        fi
+        [ "$new" -gt 100 ] && new=100
+        [ "$new" -lt 0 ] && new=0
+        write_pct "$new"
+        ;;
+    max)   write_pct 100 ;;
+    min|off) write_pct 0 ;;
+    on)    write_pct "${2:-80}" ;;
+    restore)
+        [ -r "$STATE_FILE" ] || exit 0
+        pct=$(tr -d '[:space:]' < "$STATE_FILE" 2>/dev/null)
+        case "$pct" in ''|*[!0-9]*) exit 0 ;; esac
+        [ "$pct" -le 100 ] 2>/dev/null || exit 0
+        dev=$(find_device) || exit 0
+        set -- $(read_pair "$dev") || exit 0
+        cur=$1; max=$2
+        val=$((max * pct / 100))
+        [ "$val" -lt 1 ] && [ "$pct" -gt 0 ] && val=1
+        echo "$val" > "$dev/brightness" 2>/dev/null || true
+        ;;
+    help|-h|--help) usage 0 ;;
+    *) usage 1 ;;
+esac

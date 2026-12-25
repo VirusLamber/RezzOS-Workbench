@@ -1,0 +1,2 @@
+# Re-apply the saved backlight level whenever a backlight device appears.
+ACTION=="add", SUBSYSTEM=="backlight", RUN+="/usr/bin/brightness restore"

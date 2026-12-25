@@ -7,6 +7,7 @@ usage() {
     echo "  rezzaudio status               Show cards and master volume/mute"
     echo "  rezzaudio list                 List sound cards"
     echo "  rezzaudio set  <0-100>         Set master volume"
+    echo "  rezzaudio up|down [step]      Adjust master volume (default step 5)"
     echo "  rezzaudio mute                 Mute master"
     echo "  rezzaudio unmute               Unmute master"
     echo "  rezzaudio toggle               Toggle master mute"
@@ -40,6 +41,15 @@ master_info() {
     amixer sget Master 2>/dev/null || amixer sget PCM 2>/dev/null
 }
 
+# Mutating commands need root; desktop users are in wheel with NOPASSWD sudo.
+case "$1" in
+    set|up|down|mute|unmute|toggle)
+        if [ "$(id -u 2>/dev/null)" != "0" ] && command -v sudo >/dev/null 2>&1; then
+            exec sudo "$0" "$@"
+        fi
+        ;;
+esac
+
 show_status() {
     echo "== Sound cards =="
     aplay -l 2>/dev/null || echo "no audio devices"
@@ -51,10 +61,19 @@ show_status() {
 case "$1" in
     status)   show_status ;;
     list)     aplay -l ;;
-    set)
+    set|up|down)
         need_root
-        [ -n "$2" ] || usage
-        vol=$2
+        vol=${2:-}
+        if [ "$1" = up ] || [ "$1" = down ]; then
+            step=${vol:-5}
+            case "$step" in ''|*[!0-9]*) die "step must be a number" ;; esac
+            cur=$(master_info | sed -n 's/.*\[\([0-9][0-9]*\)%\].*/\1/p' | head -n1)
+            case "$cur" in ''|*[!0-9]*) die "cannot read current volume" ;; esac
+            if [ "$1" = up ]; then vol=$((cur + step)); else vol=$((cur - step)); fi
+            [ "$vol" -gt 100 ] && vol=100
+            [ "$vol" -lt 0 ] && vol=0
+        fi
+        [ -n "$vol" ] || usage
         case "$vol" in
             *[!0-9]*) die "volume must be 0-100" ;;
         esac

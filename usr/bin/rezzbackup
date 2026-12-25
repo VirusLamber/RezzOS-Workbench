@@ -8,7 +8,6 @@ if [ "$SHARE_MOUNTED" -eq 1 ]; then
 else
     WORKSPACE=${REZZ_WORKSPACE_DIR:-/root/.rezz}
 fi
-BASE=${REZZ_BACKUP_DIR:-$WORKSPACE/backups}
 EXPORT_DIR=${REZZ_EXPORT_DIR:-$WORKSPACE/exports}
 
 usage() {
@@ -33,6 +32,31 @@ EOF
 }
 
 die() { echo "rezzbackup: $*" >&2; exit 2; }
+
+backup_base() {
+    if [ -n "${REZZ_BACKUP_DIR:-}" ]; then
+        printf '%s\n' "$REZZ_BACKUP_DIR"
+        return
+    fi
+    root_src=$(awk '$2=="/" {print $1; exit}' /proc/mounts 2>/dev/null)
+    case "$root_src" in
+        /dev/*)
+            # Installed system: the data partition is the natural backup target.
+            if grep -q ' /mnt/disk ' /proc/mounts 2>/dev/null; then
+                printf '%s\n' "/mnt/disk/backups"
+                return
+            fi
+            for m in /mnt/usb /mnt/usb-* /media/* /run/media/*; do
+                [ -d "$m" ] || continue
+                if grep -q " $m " /proc/mounts 2>/dev/null; then
+                    printf '%s\n' "$m/rezz-backups"
+                    return
+                fi
+            done
+            ;;
+    esac
+    printf '%s\n' "$WORKSPACE/backups"
+}
 
 init_workspace() {
     mkdir -p /tmp/rezzbackup || die "cannot create /tmp/rezzbackup"
@@ -135,9 +159,13 @@ create() {
     manifest > "$tmp"
     out="$BASE/$name.tar.gz"
     rm -f "$out"
-    tar -czf "$out" -C / "$tmp" etc root 2>/dev/null || {
+    items="etc root"
+    [ -d /var/lib/rpack ] && items="$items var/lib/rpack"
+    [ -d /home ] && items="$items home"
+    # shellcheck disable=SC2086
+    tar -czf "$out" -C / "$tmp" $items 2>/dev/null || {
         rm -f "$out"
-        tar -czf "$out" -C / "$tmp" etc root home 2>/dev/null || die "could not create archive"
+        tar -czf "$out" -C / "$tmp" etc root 2>/dev/null || die "could not create archive"
     }
     cp "$tmp" "$BASE/$name.manifest"
     printf 'created %s\nmanifest %s\n' "$out" "$BASE/$name.manifest"
@@ -163,6 +191,8 @@ restore() {
     tar -xzf "$archive" -C / --no-same-owner 2>/dev/null || tar -xzf "$archive" -C / || die "restore failed"
     echo "restore complete; reboot if system files were changed"
 }
+
+BASE=$(backup_base)
 
 case "${1:-help}" in
     init|workspace) init_workspace ;;
