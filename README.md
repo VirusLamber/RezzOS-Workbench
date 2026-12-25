@@ -74,7 +74,6 @@ VS Code Remote-SSH works out of the box: connect to `localhost:2222`
 - [Troubleshooting](#if-packages-wont-download)
 - [Documentation](#documentation)
 - [Links](#links)
-- [Contributors](#contributors)
 - [Mascot](#mascot)
 - [License](#license)
 
@@ -549,25 +548,6 @@ list and a clock, no file explorer and no wallpaper — started on boot by the
 - Official website: [viruslamber.github.io/RezzOS-Workbench](https://viruslamber.github.io/RezzOS-Workbench/) (sources in [`site/`](site/), plain HTML/CSS/JS — no build step)
 - Upstream project: [Rezzev/RezzOS](https://github.com/Rezzev/RezzOS)
 - Upstream website: [open](https://rezzev.github.io/RezzOS-web/)
-
-## Contributors
-
-Thanks to everyone who contributes to the development of this project.
-
-- [@Rezzev](https://github.com/Rezzev) — project creator, architecture, build system, Lua integration, support, and general development
-- [@Kenyka kenykovich](https://github.com/keeniGithub) — GUI, JWM integration, desktop environment work, SSH, multi-user support, service management, interface improvements
-- [@neko_qt](https://github.com/neko-qt) — rezz utils, build improvements, kernel configuration, init fixes
-- [@drawiks](https://github.com/drawiks) — Wi-Fi stack, rezzwifi, iwd, rezzusb, rezztz, installation fixes, kernel configuration, and other improvements
-- [@tanukis0408](https://github.com/tanukis0408) — package updates, fixes, and other contributions
-- [@wqreloxz](https://github.com/wqreloxz) — service scripts, package manager, init improvements
-- [@TOPDATOP](https://github.com/topdatop01) — wireless support, iwd, dhcpcd
-- [@thebiggestlarp](https://github.com/thebiggestlarp) — developer of rezzfetch
-- [@superuserdo-sudo](https://github.com/superuserdo-sudo) — init security layer development
-
-### Contact
-
-- Telegram: @Loexez
-- Telegram channel: @Losk149
 
 ## Mascot
 
