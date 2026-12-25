@@ -477,7 +477,7 @@ if [ -f "$REPO_DIR/src/rcomp.c" ]; then
         log "Compiling rcomp"
         gcc -O2 -Wall -Wextra "$REPO_DIR/src/rcomp.c" \
             $(pkg-config --cflags --libs gtk+-3.0) \
-            -lX11 -lXcomposite -lXdamage -lXfixes -lXrender \
+            -lX11 -lXcomposite -lXdamage -lXfixes -lXrender -lm \
             -o "$ROOTFS_DIR/usr/bin/rcomp"
         chmod +x "$ROOTFS_DIR/usr/bin/rcomp"
     else
