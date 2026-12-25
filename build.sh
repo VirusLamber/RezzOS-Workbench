@@ -5,12 +5,14 @@ set -u
 
 WORKBENCH=0
 KERNEL_ONLY=0
+LXQT=0
 for arg in "$@"; do
     case "$arg" in
         --workbench) WORKBENCH=1 ;;
+        --lxqt) LXQT=1 ;;
         --kernel-only) KERNEL_ONLY=1 ;;
         -h|--help)
-            echo "usage: $0 [--workbench] [--kernel-only]"
+            echo "usage: $0 [--workbench] [--lxqt] [--kernel-only]"
             exit 0
             ;;
         *) echo "Unknown option: $arg" >&2; exit 1 ;;
@@ -378,6 +380,10 @@ if [ -f sbin/apk.static ]; then
         rm -f "$ROOTFS_DIR/usr/bin/ssh"
         fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add gcc musl-dev zlib-dev make git openssh helix xorg-server jwm xinit xauth setxkbmap xf86-video-vesa font-dejavu udev xf86-input-libinput libx11-dev libxft-dev libxcomposite-dev libxdamage-dev tar libc6-compat libstdc++ bluez picom grub grub-bios grub-efi
         : > "$ROOTFS_DIR/etc/workbench"
+    elif [ "$LXQT" = 1 ]; then
+        log "Installing LXQt desktop (lxqt-desktop metapackage)"
+        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add lxqt-desktop feh scrot zenity helix rofi menu-cache gvfs gcc dillo xrandr
+        : > "$ROOTFS_DIR/etc/lxqt-desktop"
     else
         fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add feh scrot zenity helix rofi menu-cache gvfs gcc dillo dunst
     fi

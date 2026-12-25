@@ -40,6 +40,16 @@ BusyBox -> Kernel -> Build Programs -> Create rootfs -> Create ISO
 
 After the build completes successfully, you will have a ready-to-use ISO image.
 
+## LXQt desktop profile
+
+`./build.sh --lxqt` builds the live ISO with LXQt instead of the minimal
+JWM desktop: the Alpine `lxqt-desktop` metapackage (lxqt-session,
+lxqt-panel, pcmanfm-qt, qterminal, openbox, configuration tools) plus the
+usual helper apps. The X session (`/etc/X11/xinit/xinitrc`) launches
+`startlxqt` automatically when it is present, so no extra session config
+is needed. The result is heavier than the JWM profile — use it when a
+real desktop environment is wanted; `rpack install` can add more later.
+
 ## Workbench profile
 
 RezzOS-Workbench adds a console-first developer profile built with:

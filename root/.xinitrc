@@ -35,6 +35,10 @@ if [ -x /usr/bin/rcomp ]; then
     rcomp &
 fi
 
+if command -v startlxqt >/dev/null 2>&1; then
+    exec startlxqt
+fi
+
 if [ -x /usr/bin/rezzlogin ] && [ -x /usr/bin/jwm ]; then
     while :; do
         if [ -e /run/rezz-login.active ]; then

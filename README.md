@@ -140,6 +140,14 @@ root=/dev/vda rw rootfstype=ext4 rootwait init=/init quiet loglevel=0 console=tt
 
 The plain upstream profile can still be built with `./build.sh`.
 
+### LXQt desktop profile
+
+`./build.sh --lxqt` builds the live ISO with the LXQt desktop
+(`lxqt-desktop` metapackage: panel, menu, pcmanfm-qt file manager,
+qterminal, openbox) on top of the same base system. `startlxqt` is used
+automatically by the X session when it is installed. Expect a larger ISO
+than the default JWM build — check the artifact size on the CI run.
+
 ## Running
 
 ```sh
