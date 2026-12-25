@@ -75,6 +75,7 @@ VS Code Remote-SSH works out of the box: connect to `localhost:2222`
 - [Documentation](#documentation)
 - [Links](#links)
 - [Contributors](#contributors)
+- [Mascot](#mascot)
 - [License](#license)
 
 ---
@@ -567,6 +568,27 @@ Thanks to everyone who contributes to the development of this project.
 
 - Telegram: @Loexez
 - Telegram channel: @Losk149
+
+## Mascot
+
+**Sharku** is the official RezzOS mascot — a small shark who believes in you,
+even when the network cable does not. He ships inside the system image and
+appears in more places than he probably should:
+
+<p align="center">
+  <img src="images/sharku.webp" alt="Sharku, the RezzOS mascot" width="360">
+  &nbsp;&nbsp;
+  <img src="images/meme.webp" alt="Meme: Sharku the mascot ranked above all furries" width="360">
+</p>
+
+- **In the system** — `/usr/share/rezzos/sharku.png`, shown in the OOBE
+  welcome step, the `rezzabout` dialog and on the LXQt desktop.
+- **On the website** — hero section, the 404 page (next to Tux) and the
+  community panel.
+- **Official statement:** Sharku &gt; furros.
+
+<sub>More Sharku photos coming soon — drop them into `images/` and they will
+show up here.</sub>
 
 ## License
 

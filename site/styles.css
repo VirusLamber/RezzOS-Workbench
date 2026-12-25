@@ -1600,6 +1600,31 @@ pre::-webkit-scrollbar-track {
   text-underline-offset: 3px;
 }
 
+.community-meme {
+  margin: 18px 0 0;
+  max-width: 240px;
+}
+
+.community-meme img {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  transform: rotate(-2.5deg);
+  transition: transform 0.3s var(--ease);
+}
+
+.community-meme:hover img {
+  transform: rotate(0deg) scale(1.02);
+}
+
+.community-meme figcaption {
+  margin-top: 8px;
+  color: var(--text-dim);
+  font-size: 0.74rem;
+  text-align: center;
+}
+
 .community-links {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
