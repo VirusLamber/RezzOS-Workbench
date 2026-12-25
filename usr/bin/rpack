@@ -25,6 +25,7 @@ usage:
   rpack                    show repository/index status (default)
   rpack update             refresh package indexes
   rpack upgrade [pkg...]   upgrade all or selected packages
+  rpack outdated           list packages with newer versions available
   rpack install <pkg...>   install packages, local .apk/.rpack files or URLs
   rpack remove <pkg...>    remove packages
   rpack search <query>     search package names and descriptions
@@ -218,6 +219,14 @@ cmd_status() {
 
     printf '%sWorld%s\n' "$BOLD" "$NC"
     printf '  %s explicitly installed packages\n' "$(count_world)"
+
+    if command -v "$APK_BIN" >/dev/null 2>&1; then
+        inst=$("$APK_BIN" info -q 2>/dev/null | wc -l | tr -d ' ')
+        rp_n=0
+        [ -d "$RPACK_DB" ] && rp_n=$(find "$RPACK_DB" -maxdepth 1 -type f ! -name '*.files' 2>/dev/null | wc -l | tr -d ' ')
+        printf '%sInstalled%s\n' "$BOLD" "$NC"
+        printf '  %s apk packages%s, %s native .rpack%s\n' "$inst" "$NC" "$rp_n" "$NC"
+    fi
 }
 
 cmd_update() {
@@ -235,6 +244,11 @@ cmd_update() {
 cmd_upgrade() {
     need_apk
     "$APK_BIN" upgrade "$@"
+}
+
+cmd_outdated() {
+    need_apk
+    "$APK_BIN" version -l '<' 2>/dev/null
 }
 
 cmd_install() {
@@ -574,6 +588,7 @@ case "$cmd" in
     status|'') cmd_status ;;
     update) cmd_update ;;
     upgrade) cmd_upgrade "$@" ;;
+    outdated|outdated-list) cmd_outdated ;;
     install|add|i) cmd_install "$@" ;;
     remove|del|rm) cmd_remove "$@" ;;
     search|find) cmd_search "$@" ;;

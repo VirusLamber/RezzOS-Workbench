@@ -2,7 +2,7 @@
 
 export PATH=/sbin:/bin:/usr/bin:/usr/sbin
 MOUNT_ROOT=/mnt/usb
-SUPPORTED="vfat exfat ext4 iso9660"
+SUPPORTED="vfat exfat ntfs3 ext4 iso9660 udf"
 LOG=/var/log/usbmount.log
 
 mkdir -p "$MOUNT_ROOT" /var/log
@@ -61,6 +61,8 @@ mount_dev() {
     opts="rw,nodev,nosuid"
     case "$fs" in
         vfat|msdos|fat) opts="rw,nodev,nosuid,utf8,umask=000,shortname=mixed" ;;
+        ntfs3|ntfs)     opts="rw,nodev,nosuid,iocharset=utf8" ;;
+        udf)            opts="ro,nodev,nosuid" ;;
         iso9660)        opts="ro,nodev,nosuid" ;;
     esac
     if mount -t "$fs" -o "$opts" "/dev/$dev" "$dest"; then

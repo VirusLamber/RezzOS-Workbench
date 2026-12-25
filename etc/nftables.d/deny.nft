@@ -1,0 +1,3 @@
+# Extra DROP rules for the input chain, one per line.
+# Example: tcp dport 23 drop
+# Managed by: fw deny <port>[/tcp|udp]
