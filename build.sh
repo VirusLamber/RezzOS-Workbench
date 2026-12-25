@@ -56,9 +56,20 @@ if [ ! -f "$REPO_DIR/init" ] || [ ! -d "$REPO_DIR/etc" ] || [ ! -d "$REPO_DIR/us
 fi
 
 if [ "$KERNEL_ONLY" = 1 ]; then
-    REQUIRED_CMDS="wget tar xz make gcc cpio gzip"
+    REQUIRED_CMDS="wget tar xz cpio gzip"
 else
-    REQUIRED_CMDS="wget tar make gcc cpio gzip qemu-img mkfs.ext4 fakeroot"
+    REQUIRED_CMDS="wget tar cpio gzip qemu-img mkfs.ext4 fakeroot"
+fi
+# make/gcc are only needed when BusyBox or the kernel is actually built.
+NEED_BUILD_TOOLS=0
+if [ "$KERNEL_ONLY" = 1 ] || [ ! -x "$BUSYBOX_DIR/busybox" ]; then
+    NEED_BUILD_TOOLS=1
+fi
+if [ ! -f "$REPO_DIR/bzImage" ] || [ "${FORCE_REBUILD_KERNEL:-0}" = "1" ]; then
+    NEED_BUILD_TOOLS=1
+fi
+if [ "$NEED_BUILD_TOOLS" = "1" ]; then
+    REQUIRED_CMDS="$REQUIRED_CMDS make gcc"
 fi
 for cmd in $REQUIRED_CMDS; do
     if ! command -v "$cmd" >/dev/null 2>&1; then

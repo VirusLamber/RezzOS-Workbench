@@ -69,24 +69,24 @@ static void init_palette(void) {
 
 static void write_default(FILE *f) {
     fprintf(f,
-        "# rterm — конфигурация\n"
-        "# Строки вида  ключ = значение. Цвета: #rrggbb\n\n"
-        "# Шрифт в формате fontconfig (например: JetBrains Mono:size=12)\n"
+        "# rterm - configuration\n"
+        "# Lines look like  key = value. Colors: #rrggbb\n\n"
+        "# Font in fontconfig format (e.g. JetBrains Mono:size=12)\n"
         "font = %s\n"
-        "# Оболочка (пусто = $SHELL; можно указать аргументы: /usr/bin/tmux new-session -A -s main)\n"
+        "# Shell (empty = $SHELL; arguments allowed: /usr/bin/tmux new-session -A -s main)\n"
         "shell =\n"
         "title = %s\n\n"
-        "# Размер окна в символах и отступ в пикселях\n"
+        "# Window size in cells and padding in pixels\n"
         "columns = %d\n"
         "rows = %d\n"
         "padding = %d\n"
         "opacity = %.2f\n\n"
-        "# Строк истории прокрутки (0 = выключить)\n"
+        "# Scrollback lines (0 = disabled)\n"
         "scrollback = %d\n\n"
         "foreground = #%06x\n"
         "background = #%06x\n"
         "cursor = #%06x\n\n"
-        "# Палитра: 0-7 обычные, 8-15 яркие\n",
+        "# Palette: 0-7 normal, 8-15 bright\n",
         cfg.font, cfg.title, cfg.cols, cfg.rows, cfg.pad, cfg.opacity, cfg.scrollback,
         cfg.fg, cfg.bg, cfg.cursor);
     for (int i = 0; i < 16; i++) fprintf(f, "color%d = #%06x\n", i, base16[i]);
@@ -850,7 +850,7 @@ int main(int argc, char **argv) {
         if (!hist || !hlen) hmax = 0;
     }
 
-    if (!(dpy = XOpenDisplay(NULL))) { fprintf(stderr, "rterm: не удалось открыть дисплей\n"); return 1; }
+    if (!(dpy = XOpenDisplay(NULL))) { fprintf(stderr, "rterm: cannot open display\n"); return 1; }
     int scrn = DefaultScreen(dpy);
     XVisualInfo vinfo;
     if (XMatchVisualInfo(dpy, scrn, 32, TrueColor, &vinfo)) {
@@ -864,7 +864,7 @@ int main(int argc, char **argv) {
     }
 
     load_fonts(scrn, 0.0);
-    if (!font) { fprintf(stderr, "rterm: шрифт не найден\n"); return 1; }
+    if (!font) { fprintf(stderr, "rterm: font not found\n"); return 1; }
 
     cols = cfg.cols; rows = cfg.rows;
     winw = cols * cw + 2 * cfg.pad;
@@ -940,7 +940,7 @@ int main(int argc, char **argv) {
             }
             execvp(shargv[0], shargv);
         }
-        perror("rterm: не удалось запустить программу");
+        perror("rterm: failed to launch program");
         sleep(5);
         _exit(127);
     }

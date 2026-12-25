@@ -1,5 +1,5 @@
 #!/bin/sh
-# rezzoobe - first-run wizard for the LXQt desktop.
+# rezzoobe - first-run setup wizard for the LXQt desktop.
 # Runs once per user from XDG autostart; skipped on non-LXQt builds.
 
 [ -f /etc/lxqt-desktop ] || exit 0
@@ -11,35 +11,85 @@ command -v zenity >/dev/null 2>&1 || { : > "$FLAG"; exit 0; }
 
 export DISPLAY=${DISPLAY:-:0}
 
-zenity --info --title="RezzOS" --width=480 \
-    --text="<b>Добро пожаловать в RezzOS 1.0DE!</b>\n\nЭто первый запуск системы.\nЗдесь можно быстро настроить Wi-Fi, звук и принтер." \
-    2>/dev/null
+# Pulsing progress window shown for the whole wizard.
+zenity --progress --pulsate --title="RezzOS Setup" \
+    --text="Preparing setup wizard..." >/dev/null 2>&1 &
+PROGRESS=$!
+cleanup_progress() { kill "$PROGRESS" 2>/dev/null; }
+trap cleanup_progress EXIT
 
-choice=$(zenity --list --title="RezzOS — настройка" --width=420 --height=260 \
-    --text="Что настроить?" --column="Действие" \
-    "Настроить Wi-Fi" "Проверить звук" "Настроить принтер" "Всё готово" 2>/dev/null)
+info() { # <text>
+    zenity --info --title="RezzOS Setup" --width=480 \
+        --text="$1" 2>/dev/null
+}
 
-case "$choice" in
-    "Настроить Wi-Fi")
-        if command -v qterminal >/dev/null 2>&1; then
-            qterminal -e /bin/sh -c 'sudo rezzwifi; echo; echo "Нажми Enter"; read _' &
-        else
-            xterm -e /bin/sh -c 'sudo rezzwifi; exec sh' &
-        fi
-        ;;
-    "Проверить звук")
-        zenity --info --title="Звук" --text="Тестовый сигнал..." 2>/dev/null &
-        sleep 0.3
-        sudo rezzaudio test 2>/dev/null
-        ;;
-    "Настроить принтер")
-        if command -v system-config-printer >/dev/null 2>&1; then
-            system-config-printer &
-        else
-            zenity --info --title="Принтеры" --text="CUPS не установлен.\nУстанови: rpack install cups" 2>/dev/null
-        fi
-        ;;
+ask() { # <text> -> 0 on Yes
+    zenity --question --title="RezzOS Setup" --width=480 \
+        --text="$1" 2>/dev/null
+}
+
+pick() { # <title> <text> <col> <items...>
+    _t=$1; _x=$2; _c=$3; shift 3
+    zenity --list --title="$_t" --width=440 --height=280 \
+        --text="$_x" --column="$_c" "$@" 2>/dev/null
+}
+
+# --- Step 1: welcome -------------------------------------------------------
+info "<b>Welcome to RezzOS 1.0DE!</b>\n\nThis short wizard will help you set up the essentials:\nkeyboard layout, Wi-Fi, sound and printing.\n\nIt takes about a minute."
+
+# --- Step 2: language / keyboard layout ------------------------------------
+lang=$(pick "RezzOS Setup — Step 1 of 5: Language" \
+    "Choose your keyboard layout:" "Layout" \
+    "English (US)" "Russian (US + RU, Alt+Shift to switch)")
+
+case "$lang" in
+    Russian*) LAYOUT="us,ru"; TOGGLE="grp:alt_shift_toggle,grp_led:scroll" ;;
+    *)        LAYOUT="us";    TOGGLE="" ;;
 esac
+
+printf 'LAYOUT="%s"\nTOGGLE="%s"\n' "$LAYOUT" "$TOGGLE" > /etc/keymap.conf 2>/dev/null || true
+if grep -q ' /mnt/disk ' /proc/mounts 2>/dev/null; then
+    mkdir -p /mnt/disk/etc 2>/dev/null || true
+    cp -f /etc/keymap.conf /mnt/disk/etc/keymap.conf 2>/dev/null || true
+fi
+if command -v setxkbmap >/dev/null 2>&1; then
+    setxkbmap -layout "$LAYOUT" -option "${TOGGLE:-}" 2>/dev/null || true
+fi
+info "<b>Language set.</b>\n\nKeyboard layout: <b>$LAYOUT</b>"
+
+# --- Step 3: Wi-Fi ----------------------------------------------------------
+if ask "<b>Step 2 of 5: Wi-Fi</b>\n\nSet up a wireless network now?\n(rezzwifi will open in a terminal)"; then
+    if command -v qterminal >/dev/null 2>&1; then
+        qterminal -e /bin/sh -c 'sudo rezzwifi; echo; echo "Press Enter to close"; read _' >/dev/null 2>&1 &
+    else
+        xterm -e /bin/sh -c 'sudo rezzwifi; exec sh' >/dev/null 2>&1 &
+    fi
+else
+    info "Wi-Fi setup skipped.\nYou can run <b>rezzwifi</b> anytime from a terminal."
+fi
+
+# --- Step 4: sound ----------------------------------------------------------
+if ask "<b>Step 3 of 5: Sound</b>\n\nPlay a short test sound?"; then
+    rezzaudio test >/dev/null 2>&1 &
+    sleep 0.5
+    ask "Open the volume mixer (pavucontrol)?" && pavucontrol >/dev/null 2>&1 &
+else
+    info "Sound check skipped.\nThe volume icon in the panel controls the master volume."
+fi
+
+# --- Step 5: printer --------------------------------------------------------
+if command -v system-config-printer >/dev/null 2>&1; then
+    if ask "<b>Step 4 of 5: Printer</b>\n\nAdd or configure a printer now?"; then
+        system-config-printer >/dev/null 2>&1 &
+    else
+        info "Printer setup skipped.\nRun <b>system-config-printer</b> anytime."
+    fi
+else
+    info "<b>Step 4 of 5: Printer</b>\n\nPrinting support is not installed in this image."
+fi
+
+# --- Finish -----------------------------------------------------------------
+info "<b>Step 5 of 5: Done!</b>\n\nRezzOS 1.0DE is ready to use.\n\nTips:\n- Wi-Fi: <b>rezzwifi</b> in a terminal\n- Packages: <b>rpack install &lt;name&gt;</b>\n- Install to disk: <b>sudo disk-install</b>"
 
 : > "$FLAG" 2>/dev/null || true
 exit 0

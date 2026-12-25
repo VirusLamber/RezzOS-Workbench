@@ -373,7 +373,7 @@ static void set_sort(int key) {
 
 static void do_signal(int sig) {
     proc_t *p = selected();
-    if (!p) { set_msg("Нет выбранного процесса"); return; }
+    if (!p) { set_msg("No process selected"); return; }
     if (kill(p->pid, sig) == 0) {
         set_msg("SIG%s (%d) -> PID %d", sig_name(sig), sig, p->pid);
         if (sig == SIGSTOP || sig == SIGTSTP) p->state = 'T';
@@ -466,7 +466,7 @@ static void handle_key(int k) {
         if (k == K_ESC) mode = M_NORMAL;
         else if (k == K_ENTER) {
             int s = parse_signal(sigbuf);
-            if (s < 0) set_msg("Неизвестный сигнал: %s", sigbuf);
+            if (s < 0) set_msg("Unknown signal: %s", sigbuf);
             else do_signal(s);
             mode = M_NORMAL;
         }
@@ -540,22 +540,22 @@ static void put_line(const char *text, const char *sgr) {
 
 static void render_help(void) {
     static const char *lines[] = {
-        "  Управление",
+        "  Controls",
         "",
-        "  Up/Down, PgUp/PgDn, Home/End   выбор процесса",
-        "  k          отправить сигнал (номер или имя: 9, KILL, SIGHUP; Enter = TERM)",
-        "  K          SIGKILL (с подтверждением)",
-        "  s          остановить / продолжить процесс (SIGSTOP / SIGCONT)",
-        "  + / -      изменить nice (повторный - требует root)",
+        "  Up/Down, PgUp/PgDn, Home/End   select process",
+        "  k          send signal (number or name: 9, KILL, SIGHUP; Enter = TERM)",
+        "  K          SIGKILL (with confirmation)",
+        "  s          stop / continue process (SIGSTOP / SIGCONT)",
+        "  + / -      change nice (repeated - requires root)",
         "",
-        "  c m p n    сортировка: CPU, MEM, PID, имя (повторное нажатие - реверс)",
-        "  r          реверс сортировки",
-        "  /          фильтр по имени, PID или пользователю (Esc - сброс)",
-        "  u          только процессы текущего пользователя",
-        "  Space      пауза обновления",
-        "  q          выход",
+        "  c m p n    sort: CPU, MEM, PID, name (press again to reverse)",
+        "  r          reverse sort order",
+        "  /          filter by name, PID or user (Esc - reset)",
+        "  u          only current user processes",
+        "  Space      pause updates",
+        "  q          quit",
         "",
-        "  Нажмите любую клавишу...",
+        "  Press any key...",
     };
     buf_appends("\033[H");
     for (size_t i = 0; i < sizeof lines / sizeof *lines; i++) {
@@ -612,22 +612,22 @@ static void render(void) {
     buf_printf("\033[%d;1H", term_rows);
     proc_t *sp = selected();
     if (mode == M_FILTER) {
-        snprintf(line, sizeof line, "Фильтр: %s_   (Enter - применить, Esc - сбросить)", filter);
+        snprintf(line, sizeof line, "Filter: %s_   (Enter - apply, Esc - reset)", filter);
         put_line(line, "\033[1;33m");
     } else if (mode == M_SIGNAL && sp) {
         snprintf(line, sizeof line,
-                 "Сигнал для PID %d: [%s]_   (HUP 1, INT 2, KILL 9, TERM 15, CONT 18, STOP 19; Enter = TERM, Esc)",
+                 "Signal for PID %d: [%s]_   (HUP 1, INT 2, KILL 9, TERM 15, CONT 18, STOP 19; Enter = TERM, Esc)",
                  sp->pid, sigbuf);
         put_line(line, "\033[1;33m");
     } else if (mode == M_CONFIRM && sp) {
-        snprintf(line, sizeof line, "Отправить SIG%s процессу %d (%s)? [y/N]",
+        snprintf(line, sizeof line, "Send SIG%s to process %d (%s)? [y/N]",
                  sig_name(pending_sig), sp->pid, sp->cmd);
         put_line(line, "\033[1;31m");
     } else if (msg[0] && now_ms() < msg_until) {
         put_line(msg, "\033[1;32m");
     } else {
-        put_line("q Выход  Up/Dn Выбор  k Сигнал  K Kill  s Stop/Cont  +/- Nice  "
-                 "c/m/p/n Сортировка  / Фильтр  u Мои  h Помощь", "\033[7m");
+        put_line("q Quit  Up/Dn Select  k Signal  K Kill  s Stop/Cont  +/- Nice  "
+                 "c/m/p/n Sort  / Filter  u Mine  h Help", "\033[7m");
     }
     write_all(ob.buf, ob.len);
 }
@@ -646,7 +646,7 @@ static void handle_sig(int sig) {
 
 int main(void) {
     if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) {
-        fprintf(stderr, "top: нужен интерактивный терминал\n");
+        fprintf(stderr, "top: an interactive terminal is required\n");
         return 1;
     }
     page_size = sysconf(_SC_PAGESIZE);
