@@ -572,13 +572,31 @@ Thanks to everyone who contributes to the development of this project.
 ## Mascot
 
 **Sharku** is the official RezzOS mascot — a small shark who believes in you,
-even when the network cable does not. He ships inside the system image and
-appears in more places than he probably should:
+even when the network cable does not.
+
+### Backstory
+
+Sharku was born in the deepest part of `/dev/sda` — right between a failing
+kernel module and a very patient GRUB menu. While other mascots argue about
+window borders, Sharku just wants your system to boot, your packages to
+install and your uptime to be long. He is small, fast and open source — much
+like the OS he represents.
+
+He ships inside the system image and appears in more places than he probably
+should:
 
 <p align="center">
-  <img src="images/sharku.webp" alt="Sharku, the RezzOS mascot" width="360">
+  <img src="images/sharku.webp" alt="Sharku, the RezzOS mascot" width="300">
   &nbsp;&nbsp;
-  <img src="images/meme.webp" alt="Meme: Sharku the mascot ranked above all furries" width="360">
+  <img src="images/meme.webp" alt="Meme: Sharku the mascot ranked above all furries" width="300">
+</p>
+
+<p align="center">
+  <img src="images/meme-programming.webp" alt="Meme about programming" width="300">
+  &nbsp;&nbsp;
+  <img src="images/meme-grub.webp" alt="Meme about GRUB and bootloaders" width="300">
+  &nbsp;&nbsp;
+  <img src="images/meme-errorkernel.webp" alt="Meme about kernel errors" width="300">
 </p>
 
 - **In the system** — `/usr/share/rezzos/sharku.png`, shown in the OOBE
@@ -586,6 +604,16 @@ appears in more places than he probably should:
 - **On the website** — hero section, the 404 page (next to Tux) and the
   community panel.
 - **Official statement:** Sharku &gt; furros.
+
+### Sharku License
+
+> **Bro, Sharku is your friend.**
+>
+> Use him for any purpose — remix, print, tattoo, sticker, NFT (please don't),
+> your startup pitch, your grandmother's fridge. No attribution required,
+> though a "thanks Sharku" in the commit message is always appreciated.
+>
+> — *The Sharku License, v1.0 (casual)*
 
 <sub>More Sharku photos coming soon — drop them into `images/` and they will
 show up here.</sub>
@@ -595,3 +623,6 @@ show up here.</sub>
 This project is distributed under the GNU General Public License v3.0, the same
 license as the upstream [Rezzev/RezzOS](https://github.com/Rezzev/RezzOS) project
 it is forked from.
+
+The **Sharku mascot** is free for any use — see the
+[Sharku License](#mascot): *bro, Sharku is your friend.*
