@@ -24,4 +24,4 @@ dl_cache/
 *.log
 
 # editors
-.idea/
+.idea/site/_bones.html
