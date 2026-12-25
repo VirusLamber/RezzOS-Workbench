@@ -5,15 +5,35 @@
 
 # RezzOS-Workbench
 
-**Official website:** [viruslamber.github.io/RezzOS-Workbench](https://viruslamber.github.io/RezzOS-Workbench/)
+<p align="center">
+  <a href="https://viruslamber.github.io/RezzOS-Workbench/"><b>Official website</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/VirusLamber/RezzOS-Workbench/releases"><b>Releases</b></a>
+  &nbsp;·&nbsp;
+  <a href="docs/COMMANDS.md"><b>Docs</b></a>
+</p>
 
 <p align="center">
-  <img src="images/logo.png" alt="RezzOS Workbench logo" width="220">
+  <a href="https://github.com/VirusLamber/RezzOS-Workbench/releases/tag/v1.1-de"><img src="https://img.shields.io/github/v/tag/VirusLamber/RezzOS-Workbench?label=release&color=orange" alt="Latest release"></a>
+  <a href="https://github.com/VirusLamber/RezzOS-Workbench/actions/workflows/build.yml"><img src="https://github.com/VirusLamber/RezzOS-Workbench/actions/workflows/build.yml/badge.svg" alt="CI build status"></a>
+  <img src="https://img.shields.io/badge/kernel-6.6.40-blue" alt="Kernel 6.6.40">
+  <img src="https://img.shields.io/badge/license-GPL--3.0-green" alt="GPL-3.0">
+  <img src="https://img.shields.io/badge/ISO-~511%20MB-informational" alt="ISO size ~511 MB">
+</p>
+
+<p align="center">
+  <img src="images/logo.png" alt="RezzOS Workbench logo" width="180">
+  &nbsp;&nbsp;
+  <img src="images/sharku.webp" alt="Sharku, the RezzOS mascot" width="180">
 </p>
 
 <p align="center">
   <img src="images/ss.png" alt="RezzOS Workbench desktop" width="720">
 </p>
+
+<p align="center"><i>Meet Sharku — the official RezzOS mascot. He lives at <code>/usr/share/rezzos/sharku.png</code>, pops up during first-run setup and guards the 404 page.</i></p>
+
+---
 
 ## Quick start
 
@@ -26,23 +46,73 @@ Open `http://localhost:6080/vnc.html` (or any VNC client on `127.0.0.1:5901`),
 log in as `user` / `rezzos` — you get a persistent Linux desktop with a full
 toolchain. SSH: `ssh -p 2222 user@localhost`.
 
+<details>
+<summary><b>…or download a prebuilt image (no compilation)</b></summary>
+
 Prebuilt images are on the
 [Releases](https://github.com/VirusLamber/RezzOS-Workbench/releases) page —
-download the archive, unpack, run `./start-workbench.sh`. No compilation
-needed. Building from source: `./build.sh --workbench` (Alpine/Docker, see
-`Dockerfile` and `docs/BUILD_GUIDE.md`).
+download the archive, unpack, run `./start-workbench.sh`. Building from
+source: `./build.sh --workbench` (Alpine/Docker, see `Dockerfile` and
+`docs/BUILD_GUIDE.md`).
 
 VS Code Remote-SSH works out of the box: connect to `localhost:2222`
 (`user`/`rezzos`). Details in `docs/`.
+
+</details>
+
+---
+
+## Contents
+
+- [Editions](#editions)
+- [What you get](#what-the-workbench-profile-gives-you)
+- [Building](#building)
+- [Running the VM](#running-the-vm)
+- [Inside the guest](#inside-the-guest)
+- [Boot & desktop](#boot-and-desktop-workbench)
+- [Persistence](#persistence)
+- [Troubleshooting](#if-packages-wont-download)
+- [Documentation](#documentation)
+- [Links](#links)
+- [Contributors](#contributors)
+- [License](#license)
 
 ---
 
 A minimalist, persistent **programming workstation** forked from
 [Rezzev/RezzOS](https://github.com/Rezzev/RezzOS). Same Linux 6.6.40 kernel,
-BusyBox, musl, runit and apk base — with a `--workbench` build profile that
-replaces the full desktop stack with a compact JWM session, keeps the image
-lean (~366 MB compressed rootfs / ~394 MB ISO) and boots a real ext4 root from
-`disk.qcow2` so installed packages and your files survive reboots.
+BusyBox, musl, runit and apk base — with build profiles that trade weight for
+desktop polish, all booting a real ext4 root from `disk.qcow2` so installed
+packages and your files survive reboots.
+
+## Editions
+
+| Edition | Build flag | Desktop | ISO size | Best for |
+|---------|-----------|---------|----------|----------|
+| **Workbench** | `./build.sh --workbench` | JWM, console-first | ~394 MB | Development, SSH, minimal footprint |
+| **Desktop (LXQt)** | `./build.sh --lxqt` | LXQt panel + pcmanfm-qt + openbox | ~511 MB | Daily-driver desktop, printers, Wi-Fi GUI |
+| **Minimal** | `./build.sh` | Text console | smallest | Servers, appliances, learning |
+
+The **LXQt edition** (`v1.1-de`) ships Numix icons + Kvantum theme, custom
+wallpapers, a step-by-step first-run wizard (language → Wi-Fi → sound →
+printer), connman networking, blueman Bluetooth, CUPS printing and a
+PulseAudio volume applet — all inside ~500 MB.
+
+<details>
+<summary><b>LXQt edition feature list</b></summary>
+
+- **OOBE wizard** — `rezzoobe` runs once at first login: welcome (with Sharku),
+  keyboard layout/language, Wi-Fi setup, sound test, printer config.
+- **Network** — connman backend + LXQt network applet in the panel.
+- **Bluetooth** — blueman applet in the system tray.
+- **Printing** — CUPS + cups-filters + hplip + `system-config-printer`.
+- **Sound** — PulseAudio + `pavucontrol` volume control in the tray.
+- **Security** — nftables firewall (`fw status|reload|allow|deny`).
+- **Hardware** — USB automount (NTFS/exFAT/UDF), backlight keys, GPU firmware.
+- **Packages** — `rpack`/`pkg` with `install`, `upgrade`, `outdated`, auto
+  index refresh.
+
+</details>
 
 ## What the workbench profile gives you
 
@@ -79,7 +149,8 @@ lean (~366 MB compressed rootfs / ~394 MB ISO) and boots a real ext4 root from
 | Go | 1.22.10 | installed on disk |
 | OpenSSH | 9.7p1 | base image |
 
-From a fresh build, install the optional toolchains onto the persistent disk:
+<details>
+<summary><b>Install optional toolchains on the persistent disk</b></summary>
 
 ```sh
 pkg update
@@ -88,6 +159,8 @@ pkg install g++ nodejs npm rust cargo go py3-pip
 
 `pkg` is the unified RezzOS package command (`rpack`, `rp` and `rezzpkg` are
 aliases); the same operations still work through low-level `apk` if needed.
+
+</details>
 
 The workbench builders are cached under `dl_cache/`; rebuilding after a clean
 checkout re-downloads only missing pieces.
@@ -113,7 +186,9 @@ are optional for the browser console.
 Then from the repository root:
 
 ```sh
-./build.sh --workbench
+./build.sh --workbench   # dev workstation
+./build.sh --lxqt        # LXQt desktop ISO
+./build.sh               # minimal image
 ```
 
 The build produces:
@@ -138,17 +213,7 @@ Boot command line used by the launcher (installed mode):
 root=/dev/vda rw rootfstype=ext4 rootwait init=/init quiet loglevel=0 console=tty0 console=ttyS0,115200
 ```
 
-The plain upstream profile can still be built with `./build.sh`.
-
-### LXQt desktop profile
-
-`./build.sh --lxqt` builds the live ISO with the LXQt desktop
-(`lxqt-desktop` metapackage: panel, menu, pcmanfm-qt file manager,
-qterminal, openbox) on top of the same base system. `startlxqt` is used
-automatically by the X session when it is installed. Expect a larger ISO
-than the default JWM build — check the artifact size on the CI run.
-
-## Running
+## Running the VM
 
 ```sh
 ./start-workbench.sh --daemon --vnc # start in background with VNC/noVNC
@@ -186,6 +251,9 @@ noVNC console. Environment variables: `MEM` (default `2G`), `CPUS` (`4`),
 port 5901), `NOVNC_PORT` (`6080`), `NOVNC_BIND` (`0.0.0.0`), `NOVNC_WEB`
 (auto-detected), `REZZ_RUN_DIR` (`/tmp/rezzos-workbench`).
 
+<details>
+<summary><b>Browser console prerequisites (websockify + novnc)</b></summary>
+
 The browser console needs two host packages: `websockify` and `novnc`
 (e.g. `sudo dnf install python3-websockify novnc`, `sudo apt install
 websockify novnc`, on FreeBSD `pkg install novnc py311-websockify` — check
@@ -195,9 +263,14 @@ works: any VNC viewer (TigerVNC, Remmina, vinagre) can connect to the printed
 when the module is installed but the `websockify` binary is not. Run
 `./start-workbench.sh --check` to see what is missing.
 
+</details>
+
 > Passwords `root`/`rezzos` and `user`/`rezzos` are development defaults, and
 > ports are bound to localhost only. Change the passwords (`passwd root`) for
 > any untrusted environment.
+
+<details>
+<summary><b>Snapshots & restore</b></summary>
 
 Snapshots are written to `.rezz-snapshots/` and require the VM to be stopped.
 Restoring is intentionally guarded:
@@ -206,7 +279,10 @@ Restoring is intentionally guarded:
 REZZ_CONFIRM=YES ./start-workbench.sh --restore backup-YYYYMMDD-HHMMSS
 ```
 
-### WSL notes
+</details>
+
+<details>
+<summary><b>WSL notes</b></summary>
 
 The tested setup runs an Alpine WSL distro (`RezzBench`) with:
 
@@ -230,7 +306,12 @@ WSL (for example `/root/wb/hostshare`); set `SHARE_DIR=...` to share another
 path. Files visible in `/mnt/host` come from that WSL path, not from the
 Windows `C:` path.
 
+</details>
+
 ## Inside the guest
+
+<details>
+<summary><b>All built-in utilities (click to expand)</b></summary>
 
 - `rezzbench` — coloured banner shown at login (or run `rezzbench` to see it
   again). It lists only tools that are actually installed, the `/mnt/host`
@@ -293,6 +374,8 @@ Windows `C:` path.
 - `/mnt/host` — read/write 9p share of the launcher's working directory.
 - `rezzfetch` (alias `fetch`) — RezzOS system info fetch with a logo panel.
 
+</details>
+
 ### Boot and desktop (workbench)
 
 The workbench boots through a graphical splash (`rezzsplash` + `rezzfb`): the
@@ -321,9 +404,12 @@ rsv restart gui         # restart it after editing /etc/system.jwmrc
 rezzdesk                # clock, session state and open windows
 rezzdesk tasks          # task manager: windows + processes
 rezzdesk tz Asia/Almaty # move the clock (needs: pkg install tzdata)
-rezzlogout              # close the session and show the login screen
+ezzlogout              # close the session and show the login screen
 /usr/bin/rterm          # the workbench terminal (built from src/rterm.c)
 ```
+
+<details>
+<summary><b>Input devices in noVNC (udev + libinput)</b></summary>
 
 The desktop is started on boot by the `gui` runit service (as root on the
 workbench, because the uid 1000 account has no home directory). Xorg uses the
@@ -349,6 +435,8 @@ On an older image without them: `pkg install udev xf86-input-libinput`, start
 the service with `rsv up udev` (or `ln -s /etc/sv/udev
 /etc/runit/runsvdir/default/udev`), then `rsv restart gui`.
 
+</details>
+
 ### Persistence
 
 Verified on this workbench: files created in `/root`, compiled binaries and
@@ -357,14 +445,21 @@ remain present, runnable and importable after a guest reboot and a full VM
 restart. The 5 GB qcow2 image grows sparsely as data is written; `df -h /`
 shows the ext4 filesystem inside.
 
-Back up the machine by stopping the VM and copying `disk.qcow2`:
+<details>
+<summary><b>Back up the machine</b></summary>
+
+Stop the VM and copy `disk.qcow2`:
 
 ```sh
 ./start-workbench.sh --stop
 cp disk.qcow2 disk.qcow2.backup
 ```
 
-### If packages won't download
+Or use the built-in snapshot/backup commands (`--backup`, `rezzbackup`).
+
+</details>
+
+## If packages won't download
 
 Start with the package doctor:
 
@@ -373,6 +468,9 @@ pkg doctor
 pkg update
 pkg install fastfetch
 ```
+
+<details>
+<summary><b>DNS & reachability checklist</b></summary>
 
 If `pkg doctor` reports a DNS or reachability failure:
 
@@ -385,9 +483,12 @@ rezznet http https://dl-cdn.alpinelinux.org/alpine/v3.20/main/
 Check that `/etc/resolv.conf` contains a `nameserver` line, inspect
 `/var/log/udhcpc.log` for DHCP and use `rezzlog` for service logs.
 `pkg clean` clears cached downloads. The short troubleshooting checklist is
-in [docs/TROUBLESHOOTING.md](/docs/TROUBLESHOOTING.md).
+in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
-### Custom logo in `rezzfetch`
+</details>
+
+<details>
+<summary><b>Custom logo in rezzfetch / fastfetch</b></summary>
 
 RezzOS's system fetch is `rezzfetch` (not fastfetch), and it already supports
 your own logo:
@@ -396,7 +497,8 @@ your own logo:
 - Per-user override: `~/.config/rezzfetch/logo` (loaded automatically)
 - Explicit file: `rezzfetch --logo /path/to/logo`
 
-Create a logo as a plain text / ANSI-colour file, then run `rezzfetch` (or its alias `fetch`):
+Create a logo as a plain text / ANSI-colour file, then run `rezzfetch` (or its
+alias `fetch`):
 
 ```sh
 mkdir -p ~/.config/rezzfetch
@@ -417,11 +519,13 @@ console used by noVNC handles 16-colour SGR (`\033[31m`, `\033[1;36m`, ...) and
 plain ASCII better, so use 16-colour codes or plain ASCII for the console logo.
 
 `fastfetch` is deliberately **not** installed in the image. If you install it
-later (`pkg install fastfetch`), the system-wide `/etc/fastfetch/config.jsonc` makes
-it show the RezzOS emblem with the small Tux in the upper-left corner (the same
-layout as `rezzfetch`) instead of the default Linux Tux. The config is sized for
-the 80x25 VGA console so nothing wraps; a personal
+later (`pkg install fastfetch`), the system-wide `/etc/fastfetch/config.jsonc`
+makes it show the RezzOS emblem with the small Tux in the upper-left corner
+(the same layout as `rezzfetch`) instead of the default Linux Tux. The config
+is sized for the 80x25 VGA console so nothing wraps; a personal
 `~/.config/fastfetch/config.jsonc` still overrides it.
+
+</details>
 
 ## Documentation
 
