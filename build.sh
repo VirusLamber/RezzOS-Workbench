@@ -350,7 +350,7 @@ fi
 
 step "Installing GUI apps and dependencies using apk.static"
 if [ ! -s "$CACHE_DIR/apk-tools-static.apk" ]; then
-    wget -q "https://dl-cdn.alpinelinux.org/alpine/v3.20/main/x86_64/apk-tools-static-2.14.14-r0.apk" -O "$CACHE_DIR/apk-tools-static.apk" || true
+    wget -q --tries=5 --timeout=60 "https://dl-cdn.alpinelinux.org/alpine/v3.20/main/x86_64/apk-tools-static-2.14.15-r0.apk" -O "$CACHE_DIR/apk-tools-static.apk" || true
 fi
 tar -xzf "$CACHE_DIR/apk-tools-static.apk" sbin/apk.static 2>/dev/null || true
 chmod +x sbin/apk.static 2>/dev/null || true
@@ -588,8 +588,8 @@ fi
 cp -f "$CACHE_DIR/rezzview-musl" "$ROOTFS_DIR/usr/bin/rezzview"
 chmod +x "$ROOTFS_DIR/usr/bin/rezzview"
 
-APK_URL="https://dl-cdn.alpinelinux.org/alpine/v3.20/main/x86_64/apk-tools-static-2.14.14-r0.apk"
-APK_FILE="$CACHE_DIR/apk-tools-static-2.14.14-r0.apk"
+APK_URL="https://dl-cdn.alpinelinux.org/alpine/v3.20/main/x86_64/apk-tools-static-2.14.15-r0.apk"
+APK_FILE="$CACHE_DIR/apk-tools-static-2.14.15-r0.apk"
 
 if [ ! -f "$APK_FILE" ]; then
     echo "Downloading apk-tools-static..."
