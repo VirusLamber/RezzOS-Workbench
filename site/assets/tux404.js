@@ -4,12 +4,12 @@ import { RoundedBoxGeometry } from './vendor/three/geometries/RoundedBoxGeometry
 import { RoomEnvironment } from './vendor/three/environments/RoomEnvironment.js';
 
 const container = document.getElementById('tux-scene');
-const LOOP = 5;
+const LOOP = 8.2;
 const BOX_YAW = -0.15;
 const TUX_YAW = 0.92;
 const PLUG_TRAVEL = 0.78;
 const PLUG_PULLBACK = 0.16;
-const BURST_TIMES = [1.21, 1.37, 1.52];
+const BURST_TIMES = [1.21, 1.37, 1.52, 5.72, 5.88, 6.02];
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -414,9 +414,9 @@ async function init() {
 
   mixer = new THREE.AnimationMixer(tuxRoot);
   tuxGltf.animations.forEach((clip) => {
-    if (!['idle-loop', 'stun-begin', 'stun-loop', 'sad-loop'].includes(clip.name)) return;
+    if (!['idle-loop', 'stun-begin', 'stun-end', 'stun-loop', 'sad-loop'].includes(clip.name)) return;
     const action = mixer.clipAction(clip);
-    if (clip.name === 'stun-begin') {
+    if (clip.name === 'stun-begin' || clip.name === 'stun-end') {
       action.setLoop(THREE.LoopOnce, 1);
       action.clampWhenFinished = true;
     }
@@ -426,6 +426,26 @@ async function init() {
     resetActions();
   }
   tuxLoaded = true;
+
+  /* Wing bones for the apology pose (act 2) */
+  const wingL = tuxRoot.getObjectByName('Left Arm');
+  const wingR = tuxRoot.getObjectByName('Right Arm');
+  const wingLRest = wingL ? wingL.quaternion.clone() : null;
+  const wingRRest = wingR ? wingR.quaternion.clone() : null;
+  const wingOffsetL = new THREE.Quaternion();
+  const wingOffsetR = new THREE.Quaternion();
+  const wingAxis = new THREE.Vector3(0, 0, 1);
+  const WING_SPREAD = 0.85;
+  const WING_LIFT = 0.45;
+  const applyWingPose = (spread, lift) => {
+    if (!wingL || !wingR) return;
+    wingOffsetL.setFromAxisAngle(wingAxis, spread * WING_SPREAD);
+    wingOffsetR.setFromAxisAngle(wingAxis, -spread * WING_SPREAD);
+    wingL.quaternion.copy(wingLRest).multiply(wingOffsetL);
+    wingR.quaternion.copy(wingRRest).multiply(wingOffsetR);
+    wingL.rotateX(lift * WING_LIFT);
+    wingR.rotateX(-lift * WING_LIFT);
+  };
 
   /* Link box */
   const boxGroup = new THREE.Group();
@@ -998,6 +1018,45 @@ async function init() {
   question.scale.setScalar(0.01);
   scene.add(question);
 
+  /* Apology bubble (act 2) */
+  const drawSorryTexture = () => {
+    const canvas = makeCanvas(512, 256);
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 512, 256);
+    ctx.fillStyle = 'rgba(8,12,20,0.92)';
+    ctx.strokeStyle = 'rgba(125,211,252,0.85)';
+    ctx.lineWidth = 6;
+    roundedRectPath(ctx, 26, 30, 460, 150, 42);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(180, 176);
+    ctx.lineTo(140, 236);
+    ctx.lineTo(230, 178);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(8,12,20,0.92)';
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = '800 64px "Inter", "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#e8f4ff';
+    ctx.fillText('sorry! :(', 256, 108);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+  const sorryMat = new THREE.SpriteMaterial({
+    map: drawSorryTexture(),
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const sorryBubble = new THREE.Sprite(sorryMat);
+  sorryBubble.scale.setScalar(0.01);
+  scene.add(sorryBubble);
+
   /* Pointer parallax */
   let pointerTargetX = 0;
   let pointerTargetY = 0;
@@ -1019,20 +1078,86 @@ async function init() {
     if (t < 0.48) return 0;
     if (t < 0.86) return lerp(0, -PLUG_PULLBACK, smooth((t - 0.48) / 0.38));
     if (t < 1.24) return lerp(-PLUG_PULLBACK, PLUG_TRAVEL, easeInOut((t - 0.86) / 0.38));
-    if (t < 1.58) return PLUG_TRAVEL;
-    if (t < 1.84) return lerp(PLUG_TRAVEL, -0.14, easeOut((t - 1.58) / 0.26));
-    if (t < 2.38) return lerp(-0.14, -0.035, smooth((t - 1.84) / 0.54));
-    if (t < 4.34) return -0.035;
-    if (t < 4.84) return lerp(-0.035, 0, easeInOut((t - 4.34) / 0.5));
-    return 0;
+    if (t < 1.6) return PLUG_TRAVEL;
+    if (t < 2.1) return lerp(PLUG_TRAVEL, 0, easeOut((t - 1.6) / 0.5));
+    if (t < 5.15) return 0;
+    if (t < 5.4) return lerp(0, -PLUG_PULLBACK, smooth((t - 5.15) / 0.25));
+    if (t < 5.7) return lerp(-PLUG_PULLBACK, PLUG_TRAVEL, easeInOut((t - 5.4) / 0.3));
+    if (t < 5.98) return PLUG_TRAVEL;
+    if (t < 6.3) return lerp(PLUG_TRAVEL, -0.14, easeOut((t - 5.98) / 0.32));
+    if (t < 6.75) return lerp(-0.14, -0.035, smooth((t - 6.3) / 0.45));
+    if (t < 7.6) return -0.035;
+    return lerp(-0.035, 0, easeInOut((t - 7.6) / 0.6));
   };
 
   const getPlugDroop = (t) => {
-    if (t < 1.58) return 0;
-    if (t < 2.35) return lerp(0, -0.1, easeOut((t - 1.58) / 0.77));
-    if (t < 4.34) return -0.1;
-    if (t < 4.84) return lerp(-0.1, 0, easeInOut((t - 4.34) / 0.5));
-    return 0;
+    if (t < 6.0) return 0;
+    if (t < 6.7) return lerp(0, -0.1, easeOut((t - 6.0) / 0.7));
+    if (t < 7.5) return -0.1;
+    return lerp(-0.1, 0, easeInOut((t - 7.5) / 0.7));
+  };
+
+  /* Cable drop: the plug slips from his wing right after the shock,
+     lies on the floor during the apology, then he picks it up. */
+  const getPlugDrop = (t) => {
+    const d = { x: 0, y: 0, z: 0, rot: 0, spin: 0 };
+    if (t < 1.9 || t >= 8.1) return d;
+    if (t < 2.5) {
+      const k = (t - 1.9) / 0.6;
+      const fall = k * k;
+      d.y = -0.72 * fall;
+      d.x = 0.18 * fall;
+      d.z = 0.3 * fall;
+      d.rot = 1.5 * fall;
+      d.spin = fall * 2.4;
+      return d;
+    }
+    if (t < 4.55) {
+      d.y = -0.72;
+      d.x = 0.18;
+      d.z = 0.3;
+      d.rot = 1.5;
+      const settle = Math.exp(-(t - 2.5) * 7) * Math.sin((t - 2.5) * 24) * 0.045;
+      d.y += settle;
+      return d;
+    }
+    if (t < 5.15) {
+      const k = easeInOut((t - 4.55) / 0.6);
+      d.y = lerp(-0.72, 0, k);
+      d.x = lerp(0.18, 0, k);
+      d.z = lerp(0.3, 0, k);
+      d.rot = lerp(1.5, 0, k);
+      return d;
+    }
+    return d;
+  };
+
+  const getWingPose = (t) => {
+    if (t < 2.9) return { spread: 0, lift: 0 };
+    if (t < 3.35) {
+      const k = smooth((t - 2.9) / 0.45);
+      return { spread: k, lift: k };
+    }
+    if (t < 4.15) return { spread: 1, lift: 1 };
+    if (t < 4.6) {
+      const k = 1 - smooth((t - 4.15) / 0.45);
+      return { spread: k, lift: k };
+    }
+    return { spread: 0, lift: 0 };
+  };
+
+  const getSorryPose = (t) => {
+    if (t < 2.95 || t >= 4.7) return 0;
+    if (t < 3.45) return smooth((t - 2.95) / 0.5);
+    if (t < 4.15) return 1;
+    return 1 - smooth((t - 4.15) / 0.55);
+  };
+
+  const getCamZ = (t) => {
+    if (t < 2.4 || t >= 7.4) return camBase.z;
+    if (t < 3.6) return lerp(camBase.z, 5.45, smooth((t - 2.4) / 1.2));
+    if (t < 5.6) return 5.45;
+    return lerp(5.45, camBase.z, smooth((t - 5.6) / 1.8));
   };
 
   const getFlash = (t) => {
@@ -1059,13 +1184,17 @@ async function init() {
 
   const updateScene = (t, dt) => {
     const flash = getFlash(t);
-    const contact = t >= 1.2 && t < 1.6;
+    const contact = (t >= 1.2 && t < 1.6) || (t >= 5.66 && t < 6.05);
 
     if (mixer && tuxLoaded) {
       let clipName = 'idle-loop';
       if (t >= 1.26 && t < 1.52) clipName = 'stun-begin';
-      else if (t >= 1.52 && t < 2.36) clipName = 'stun-loop';
-      else if (t >= 2.36 && t < 4.45) clipName = 'sad-loop';
+      else if (t >= 1.52 && t < 2.3) clipName = 'stun-loop';
+      else if (t >= 2.3 && t < 3.0) clipName = 'stun-end';
+      else if (t >= 3.0 && t < 5.6) clipName = 'sad-loop';
+      else if (t >= 5.6 && t < 5.9) clipName = 'stun-begin';
+      else if (t >= 5.9 && t < 6.8) clipName = 'stun-loop';
+      else if (t >= 6.8) clipName = 'sad-loop';
       if (t < prevT) {
         resetActions();
       } else if (clipName === 'stun-begin') {
@@ -1108,31 +1237,77 @@ async function init() {
       tzRot = -0.075 + Math.sin(t * 93) * 0.04;
       tyRot = TUX_YAW + 0.16 + Math.sin(t * 111) * 0.022;
       txRot = -0.03 + Math.sin(t * 101) * 0.025;
-    } else if (t < 2.12) {
-      const k = easeOut((t - 1.58) / 0.54);
-      tx = lerp(tuxBase.x + 0.16, tuxBase.x - 0.16, k);
-      ty = Math.sin(clamp01((t - 1.58) / 0.36) * Math.PI) * 0.09;
+    } else if (t < 2.0) {
+      /* Recoil from the first shock */
+      const k = easeOut((t - 1.58) / 0.42);
+      tx = lerp(tuxBase.x + 0.16, tuxBase.x - 0.1, k);
+      ty = Math.sin(clamp01((t - 1.58) / 0.3) * Math.PI) * 0.08;
       tz = lerp(tuxBase.z + 0.14, tuxBase.z, k);
-      tzRot = lerp(-0.075, 0.1, k);
+      tzRot = lerp(-0.075, 0.08, k);
       tyRot = lerp(TUX_YAW + 0.16, TUX_YAW - 0.02, k);
       txRot = lerp(-0.03, 0.04, k);
-    } else if (t < 4.34) {
-      const k = smooth((t - 2.12) / 0.55);
-      tx = lerp(tuxBase.x - 0.16, tuxBase.x - 0.08, k);
-      ty = Math.sin(t * 1.9) * 0.008;
-      tzRot = lerp(0.1, 0.045, k);
-      tyRot = lerp(TUX_YAW - 0.02, TUX_YAW + 0.04, k);
-      txRot = lerp(0.04, 0.065, k);
+    } else if (t < 2.9) {
+      /* Stand up and turn to face the viewer */
+      const k = smooth((t - 2.0) / 0.9);
+      ty = 0.17 * k;
+      tx = tuxBase.x - 0.08;
+      tyRot = lerp(TUX_YAW - 0.02, 0.1, k);
+      tzRot = 0.04;
+      txRot = lerp(0.04, 0.08, k);
+    } else if (t < 4.6) {
+      /* Sorry pose: wings spread, slight bow */
+      const sorry = getSorryPose(t);
+      ty = 0.17 + Math.sin(t * 1.8) * 0.012;
+      tx = tuxBase.x - 0.08;
+      tyRot = 0.1 - sorry * 0.06;
+      tzRot = 0.04;
+      txRot = 0.08 + sorry * 0.16;
+    } else if (t < 5.15) {
+      /* Bend down and pick the cable back up */
+      const k = smooth((t - 4.6) / 0.55);
+      ty = lerp(0.17, 0.05, k);
+      tx = tuxBase.x - 0.08;
+      tyRot = lerp(0.04, TUX_YAW + 0.18, k);
+      tzRot = 0.04;
+      txRot = lerp(0.24, 0.3, k);
+    } else if (t < 5.6) {
+      /* Second wind-up */
+      ty = 0.05;
+      tyRot = TUX_YAW + 0.18;
+      tzRot = 0.03;
+      txRot = 0.3;
+    } else if (t < 6.05) {
+      /* Second impact */
+      tx = tuxBase.x - 0.13 + Math.sin(t * 104) * 0.02;
+      tz = tuxBase.z + Math.sin(t * 88) * 0.012;
+      ty = 0.05 + Math.abs(Math.sin(t * 97)) * 0.02;
+      tzRot = 0.03 + Math.sin(t * 91) * 0.035;
+      tyRot = TUX_YAW + 0.18 + Math.sin(t * 105) * 0.02;
+      txRot = 0.3 + Math.sin(t * 99) * 0.03;
+    } else if (t < 7.0) {
+      /* Recoil, slumping back down */
+      const k = easeOut((t - 6.05) / 0.95);
+      ty = lerp(0.07, 0.0, k);
+      tyRot = lerp(TUX_YAW + 0.2, TUX_YAW + 0.05, k);
+      tzRot = lerp(0.06, 0.04, k) + Math.sin(t * 1.7) * 0.008;
+      txRot = lerp(0.33, 0.06, k);
+      tx = lerp(tuxBase.x - 0.13, tuxBase.x - 0.08, k);
     } else {
-      const k = easeInOut((t - 4.34) / 0.5);
+      /* Settle back to the idle stance before the loop wraps */
+      const k = easeInOut((t - 7.0) / 1.2);
       tx = lerp(tuxBase.x - 0.08, tuxBase.x, k);
-      tzRot = lerp(0.045, 0, k);
-      tyRot = lerp(TUX_YAW + 0.04, TUX_YAW, k);
-      txRot = lerp(0.065, 0, k);
+      tzRot = lerp(0.04, 0, k);
+      tyRot = lerp(TUX_YAW + 0.05, TUX_YAW, k);
+      txRot = lerp(0.06, 0, k);
     }
     tuxPivot.position.set(tx, ty, tz);
     tuxPivot.rotation.set(txRot, tyRot, tzRot);
     tuxPivot.updateMatrixWorld(true);
+
+    const wingPose = getWingPose(t);
+    if (wingPose.spread > 0.001 || wingPose.lift > 0.001) {
+      applyWingPose(wingPose.spread, wingPose.lift);
+    }
 
     tuxShadow.position.x = tx;
     tuxShadow.position.z = tz + 0.02;
@@ -1150,6 +1325,10 @@ async function init() {
       const k = 1 - (t - 1.6) / 0.35;
       boxShakeX = Math.sin(t * 70) * 0.009 * k;
       boxShakeR = Math.sin(t * 82) * 0.01 * k;
+    } else if (t >= 5.98 && t < 6.35) {
+      const k = 1 - (t - 5.98) / 0.37;
+      boxShakeX = Math.sin(t * 70) * 0.009 * k;
+      boxShakeR = Math.sin(t * 82) * 0.01 * k;
     }
     boxGroup.position.set(boxBase.x + boxShakeX, 0, boxBase.z + boxShakeZ);
     boxGroup.rotation.set(0, BOX_YAW, boxShakeR);
@@ -1160,17 +1339,18 @@ async function init() {
     axis.set(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), BOX_YAW);
     const offset = getPlugOffset(t);
     const droop = getPlugDroop(t);
+    const drop = getPlugDrop(t);
     const jx = contact ? Math.sin(t * 124) * 0.012 : 0;
     const jy = contact ? Math.sin(t * 142) * 0.014 : 0;
     plugTarget.copy(portPos).addScaledVector(axis, -(0.5 + PLUG_TRAVEL - offset));
-    plugTarget.x += jx;
-    plugTarget.y += droop + jy;
-    plugTarget.z += contact ? Math.cos(t * 118) * 0.008 : 0;
+    plugTarget.x += jx + drop.x;
+    plugTarget.y += droop + jy + drop.y;
+    plugTarget.z += (contact ? Math.cos(t * 118) * 0.008 : 0) + drop.z;
     plugGroup.position.copy(plugTarget);
     plugGroup.rotation.set(
-      contact ? Math.sin(t * 134) * 0.065 : droop * -0.18,
+      (contact ? Math.sin(t * 134) * 0.065 : droop * -0.18) + drop.spin * 0.45,
       BOX_YAW + (contact ? Math.sin(t * 111) * 0.05 : 0),
-      contact ? Math.sin(t * 97) * 0.06 : 0
+      (contact ? Math.sin(t * 97) * 0.06 : 0) + drop.rot
     );
     plugGroup.updateMatrixWorld(true);
 
@@ -1214,7 +1394,7 @@ async function init() {
 
     const glitch = contact && (Math.floor(t * 42) % 3 === 0 || flash > 0.65);
     if (glitch !== lastGlitch) drawScreen(glitch);
-    screenMesh.material.opacity = t >= 1.2 && t < 1.58 ? 0.82 + Math.abs(Math.sin(t * 80)) * 0.18 : 1;
+    screenMesh.material.opacity = contact ? 0.82 + Math.abs(Math.sin(t * 80)) * 0.18 : 1;
 
     plugBulbMat.emissiveIntensity = 1.2 + (contact ? 2.8 : 0) + Math.sin(t * 7) * 0.25;
     plugBodyMat.emissiveIntensity = 0.35 + (contact ? 0.4 : 0);
@@ -1222,16 +1402,16 @@ async function init() {
     /* Question mark */
     let qScale = 0;
     let qOpacity = 0;
-    if (t >= 1.62 && t < 4.32) {
-      if (t < 2.04) {
-        const k = clamp01((t - 1.62) / 0.42);
+    if (t >= 6.2 && t < 7.75) {
+      if (t < 6.62) {
+        const k = clamp01((t - 6.2) / 0.42);
         qScale = easeOutBack(k);
         qOpacity = clamp01(k * 2.2);
-      } else if (t < 4.0) {
+      } else if (t < 7.35) {
         qScale = 1 + Math.sin(t * 6.2) * 0.045;
         qOpacity = 0.95;
       } else {
-        const k = 1 - smooth((t - 4.0) / 0.32);
+        const k = 1 - smooth((t - 7.35) / 0.4);
         qScale = 0.75 + 0.25 * k;
         qOpacity = k;
       }
@@ -1244,6 +1424,35 @@ async function init() {
       question.position.set(qx, qy, tz + 0.26);
       question.scale.setScalar(Math.max(0.001, qScale * 0.62));
       question.material.rotation = Math.sin(t * 2.5) * 0.09;
+    }
+
+    /* Apology bubble */
+    let sScale = 0;
+    let sOpacity = 0;
+    if (t >= 3.2 && t < 4.65) {
+      if (t < 3.65) {
+        const k = clamp01((t - 3.2) / 0.45);
+        sScale = easeOutBack(k);
+        sOpacity = clamp01(k * 2.4);
+      } else if (t < 4.2) {
+        sScale = 1 + Math.sin(t * 5.4) * 0.03;
+        sOpacity = 0.95;
+      } else {
+        const k = 1 - smooth((t - 4.2) / 0.45);
+        sScale = 0.7 + 0.3 * k;
+        sOpacity = k;
+      }
+    }
+    sorryBubble.visible = sOpacity > 0.001;
+    if (sorryBubble.visible) {
+      sorryBubble.material.opacity = sOpacity;
+      sorryBubble.position.set(
+        tx + 0.62 + Math.sin(t * 1.9) * 0.04,
+        2.78 + Math.sin(t * 2.6) * 0.05,
+        tz + 0.42
+      );
+      sorryBubble.scale.set(sScale * 1.5, sScale * 0.75, 1);
+      sorryBubble.material.rotation = Math.sin(t * 2.1) * 0.07;
     }
 
     /* Bursts and particles */
@@ -1275,7 +1484,7 @@ async function init() {
     camera.position.set(
       camBase.x + pointerX * 0.34 + idleCam + shakeX,
       camBase.y + pointerY * 0.16 + Math.sin(t * 0.48) * 0.018 + shakeY,
-      camBase.z
+      getCamZ(t)
     );
     camera.lookAt(camTarget);
 
