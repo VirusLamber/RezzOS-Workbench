@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <img src="images/ss.png" alt="RezzOS Workbench desktop" width="720">
+  <img src="site/assets/screens/lxqt-desktop.webp" alt="RezzOS Workbench desktop" width="720">
 </p>
 
 <p align="center"><i>Meet Sharku — the official RezzOS mascot. He lives at <code>/usr/share/rezzos/sharku.png</code>, pops up during first-run setup and guards the 404 page.</i></p>
