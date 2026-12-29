@@ -1,0 +1,46 @@
+#!/bin/sh
+# uscheck - check GitHub for a newer RezzOS release and notify the user.
+#
+#   uscheck           daily-throttled desktop notification (XDG autostart)
+#   uscheck --oobe    print "LATEST=<ver>" once if a newer release exists
+#                     (used by the first-run wizard; never notifies)
+#
+# The installed version is read from /etc/os-release VERSION_ID and compared
+# with the latest non-prerelease GitHub release tag (vX.Y-de -> X.Y-de).
+
+MODE=notify
+[ "${1:-}" = "--oobe" ] && MODE=oobe
+
+CUR=$(awk -F= '/^VERSION_ID=/{gsub(/"/,"",$2); print $2; exit}' /etc/os-release 2>/dev/null)
+[ -n "$CUR" ] || exit 0
+
+API="https://api.github.com/repos/VirusLamber/RezzOS-Workbench/releases/latest"
+RESP=$(wget -q -T 10 -O- "$API" 2>/dev/null)
+TAG=$(printf '%s' "$RESP" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)
+[ -n "$TAG" ] || exit 0
+LATEST=${TAG#v}
+[ -z "$LATEST" ] && exit 0
+[ "$LATEST" = "$CUR" ] && exit 0
+
+if [ "$MODE" = oobe ]; then
+    echo "LATEST=$LATEST"
+    exit 0
+fi
+
+# Throttle to once per day; only stamp on a successful check.
+STATE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
+STAMP="$STATE_DIR/.uscheck-last"
+TODAY=$(date +%F)
+[ "$(cat "$STAMP" 2>/dev/null)" = "$TODAY" ] && exit 0
+mkdir -p "$STATE_DIR" 2>/dev/null || true
+echo "$TODAY" > "$STAMP" 2>/dev/null || true
+
+MSG="RezzOS $LATEST is available (installed: $CUR)."
+if command -v notify-send >/dev/null 2>&1; then
+    notify-send -u normal -i /usr/share/rezzos/sharku.png \
+        "RezzOS update available" "$MSG" 2>/dev/null || true
+elif command -v zenity >/dev/null 2>&1; then
+    DISPLAY=${DISPLAY:-:0} zenity --info --title="RezzOS update" \
+        --width=400 --text="$MSG" >/dev/null 2>&1 &
+fi
+exit 0

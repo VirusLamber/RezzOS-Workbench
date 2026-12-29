@@ -1,5 +1,6 @@
-NAME="RezzOS"
-VERSION="1.7.6"
+NAME="RezzOS Workbench"
+VERSION="1.1DE"
+VERSION_ID="1.1-de"
 ID=rezzos
-PRETTY_NAME="RezzOS 1.7.6"
-HOME_URL="https://rezzev.github.io/RezzOS-web/"
+PRETTY_NAME="RezzOS Workbench 1.1DE"
+HOME_URL="https://viruslamber.github.io/RezzOS-Workbench/"

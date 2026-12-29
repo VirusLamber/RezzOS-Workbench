@@ -1,0 +1,29 @@
+#!/bin/sh
+# nightlight - warm the screen during night hours via xrandr gamma.
+# Runs as a runit service on the LXQt desktop; re-applies every 5 minutes
+# so it survives X restarts and output hotplug.
+#
+# Optional /etc/nightlight.conf overrides:
+#   NIGHT_START=21  NIGHT_END=6  NIGHT_GAMMA="1:0.9:0.75"  DAY_GAMMA="1:1:1"
+
+NIGHT_START=21
+NIGHT_END=6
+NIGHT_GAMMA="1:0.9:0.75"
+DAY_GAMMA="1:1:1"
+[ -f /etc/nightlight.conf ] && . /etc/nightlight.conf
+
+export DISPLAY=${DISPLAY:-:0}
+export PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+
+while :; do
+    h=$(date +%H); h=$((10#$h))
+    if [ "$h" -ge "$NIGHT_START" ] || [ "$h" -lt "$NIGHT_END" ]; then
+        G="$NIGHT_GAMMA"
+    else
+        G="$DAY_GAMMA"
+    fi
+    for out in $(xrandr 2>/dev/null | awk '/ connected/ {print $1}'); do
+        xrandr --output "$out" --gamma "$G" 2>/dev/null || true
+    done
+    sleep 300
+done

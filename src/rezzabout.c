@@ -1,15 +1,45 @@
 
 
 #include <gtk/gtk.h>
+#include <string.h>
 
-#define RELEASE_VERSION "1.7.6 (2026-7-12)"
-#define TELEGRAM_URL    "https://t.me/Losk149"
-#define GITHUB_URL      "https://rezzev.github.io/RezzOS-web/"
+#define RELEASE_VERSION "1.1DE"
+#define TELEGRAM_URL    "https://t.me/Loexez"
+#define GITHUB_URL      "https://github.com/VirusLamber/RezzOS-Workbench"
 
-#define BROWSER_CMD     "/usr/bin/rezzbrowser"
+#define BROWSER_CMD     ""
 
 static GtkWidget *main_window;
 static GtkWidget *status_label;
+
+static char version_buf[64];
+
+/* Prefer the VERSION field from /etc/os-release so the About window always
+ * shows the version of the running system, not a compile-time constant. */
+static const char *system_version(void)
+{
+    FILE *f = fopen("/etc/os-release", "r");
+    if (!f)
+        return RELEASE_VERSION;
+    char line[256];
+    while (fgets(line, sizeof line, f)) {
+        if (strncmp(line, "VERSION=\"", 9) == 0) {
+            char *s = line + 9;
+            char *e = strchr(s, '"');
+            if (e && e > s) {
+                size_t n = (size_t)(e - s);
+                if (n >= sizeof version_buf)
+                    n = sizeof version_buf - 1;
+                memcpy(version_buf, s, n);
+                version_buf[n] = '\0';
+                fclose(f);
+                return version_buf;
+            }
+        }
+    }
+    fclose(f);
+    return RELEASE_VERSION;
+}
 
 static gboolean
 on_activate_link(GtkLinkButton *btn, gpointer data)
@@ -136,7 +166,7 @@ main(int argc, char *argv[])
     gtk_box_pack_start(GTK_BOX(vbox), grid, FALSE, FALSE, 0);
 
     add_caption(grid, 0, "Latest release");
-    gtk_grid_attach(GTK_GRID(grid), make_value_label(RELEASE_VERSION), 1, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), make_value_label(system_version()), 1, 0, 1, 1);
 
     add_caption(grid, 1, "Telegram");
     gtk_grid_attach(GTK_GRID(grid), make_link(TELEGRAM_URL), 1, 1, 1, 1);

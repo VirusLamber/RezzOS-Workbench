@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=RezzOS Update Check
+Comment=Check GitHub for a newer RezzOS release (once per day)
+Exec=/usr/bin/uscheck
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

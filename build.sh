@@ -427,9 +427,9 @@ if [ -f sbin/apk.static ]; then
             sed -i 's|^plugins=\(.*\)$|plugins=\1,network|' "$PANEL_CONF"
             printf '\n[network]\ntype=network\nalignment=Right\n' >> "$PANEL_CONF"
         fi
-        # LXQt-only runit services (printing, connman networking).
+        # LXQt-only runit services (printing, connman networking, night light).
         mkdir -p "$ROOTFS_DIR/etc/runit/runsvdir/default"
-        for svc in cups connman; do
+        for svc in cups connman nightlight; do
             ln -sfn "/etc/sv/$svc" "$ROOTFS_DIR/etc/runit/runsvdir/default/$svc"
         done
         : > "$ROOTFS_DIR/etc/lxqt-desktop"

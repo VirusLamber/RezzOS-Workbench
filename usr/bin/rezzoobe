@@ -96,7 +96,13 @@ else
 fi
 
 # --- Finish -----------------------------------------------------------------
-info "<b>Step 5 of 5: Done!</b>\n\nRezzOS 1.1DE is ready to use.\n\nTips:\n- Wi-Fi: <b>rezzwifi</b> in a terminal\n- Packages: <b>rpack install &lt;name&gt;</b>\n- Install to disk: <b>sudo disk-install</b>"
+# Check for a newer release once (best effort, never blocks the wizard).
+NEW_VER=$(uscheck --oobe 2>/dev/null | sed -n 's/^LATEST=//p')
+if [ -n "$NEW_VER" ]; then
+    info "<b>Step 5 of 5: Done!</b>\n\nRezzOS 1.1DE is ready to use.\n\n<b>Heads up:</b> RezzOS $NEW_VER is available — check the releases page later.\n\nTips:\n- Wi-Fi: <b>rezzwifi</b> in a terminal\n- Packages: <b>rpack install &lt;name&gt;</b>\n- Install to disk: <b>sudo disk-install</b>"
+else
+    info "<b>Step 5 of 5: Done!</b>\n\nRezzOS 1.1DE is ready to use.\n\nTips:\n- Wi-Fi: <b>rezzwifi</b> in a terminal\n- Packages: <b>rpack install &lt;name&gt;</b>\n- Install to disk: <b>sudo disk-install</b>"
+fi
 
 : > "$FLAG" 2>/dev/null || true
 exit 0
