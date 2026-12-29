@@ -39,6 +39,9 @@ cmd_create() {
     valid_name "$name" || die "invalid snapshot name: $name"
     dest="$DIR/$name"
     [ -e "$dest" ] && die "snapshot already exists: $name"
+    if [ -f /etc/live-image ]; then
+        say "warning: live mode - the snapshot will live in RAM and vanish on reboot." >&2
+    fi
     mkdir -p "$DIR" "$dest" || die "cannot create $dest"
     say "Creating snapshot $name (hardlinks, may take a minute)..."
     # shellcheck disable=SC2086
@@ -49,6 +52,8 @@ cmd_create() {
 
 cmd_auto() {
     need_root
+    # Live ISO: / is a RAM disk, a snapshot would just eat memory.
+    [ -f /etc/live-image ] && return 0
     name="auto-$(date +%Y%m%d-%H%M%S)"
     cmd_create "$name" >/dev/null 2>&1 || return 0
     # Prune oldest auto-* snapshots beyond KEEP_AUTO.
