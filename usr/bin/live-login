@@ -1,0 +1,25 @@
+#!/bin/sh
+# live-login - one-time account picker on the live ISO.
+# Runs inside X (from xinitrc) before the desktop session starts.
+# Prints the chosen account (user|root) on stdout and records it in
+# /etc/live-user so disk-install can pick it up later.
+
+export DISPLAY=${DISPLAY:-:0}
+export PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+
+[ -f /etc/lxqt-desktop ] || { echo user; exit 0; }
+command -v zenity >/dev/null 2>&1 || { echo user; exit 0; }
+
+SEL=$(zenity --list --title="RezzOS — Login" --width=400 --height=240 \
+    --text="<b>Choose the account for this session</b>\n\nBoth accounts use password <b>rezzos</b>." \
+    --column="Account" --column="Note" \
+    "user" "Standard user (recommended)" \
+    "root" "Administrator" 2>/dev/null | head -1)
+
+case "$SEL" in
+    root) SEL=root ;;
+    *)    SEL=user ;;
+esac
+
+echo "$SEL" > /etc/live-user 2>/dev/null || true
+echo "$SEL"

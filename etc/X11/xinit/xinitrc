@@ -49,6 +49,18 @@ if command -v blueman-applet >/dev/null 2>&1; then
     blueman-applet >/dev/null 2>&1 &
 fi
 
+# Live ISO: one-time account picker before the session starts. The choice
+# is stored in /etc/live-user so disk-install can honor it later.
+if [ -f /etc/live-image ] && [ -f /etc/lxqt-desktop ] && [ ! -f /run/.live-login-done ]; then
+    : > /run/.live-login-done
+    SEL=$(/usr/bin/live-login 2>/dev/null)
+    if [ "$SEL" = "root" ] && command -v startlxqt >/dev/null 2>&1; then
+        # xinit's cookie lives in the invoking user's home; root can read it.
+        XA="${XAUTHORITY:-$HOME/.serverauth.user}"
+        exec su - root -c "DISPLAY=$DISPLAY XAUTHORITY=$XA exec startlxqt"
+    fi
+fi
+
 if command -v startlxqt >/dev/null 2>&1; then
     exec startlxqt
 fi

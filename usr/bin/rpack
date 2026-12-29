@@ -267,9 +267,17 @@ cmd_update() {
     cmd_status
 }
 
+# Take a hardlink snapshot before mutating the system (keeps last 3 autos).
+maybe_snapshot() {
+    [ "$(id -u)" = 0 ] || return 0
+    [ -x /usr/bin/snapshot ] || return 0
+    /usr/bin/snapshot auto >/dev/null 2>&1 || true
+}
+
 cmd_upgrade() {
     need_apk
     ensure_indexes
+    maybe_snapshot
     "$APK_BIN" upgrade "$@"
 }
 
@@ -282,6 +290,7 @@ cmd_outdated() {
 cmd_install() {
     need_apk
     ensure_indexes
+    maybe_snapshot
     [ $# -ge 1 ] || die "usage: rpack install <package|file.apk|file.rpack|url.rpack...>"
     local_args=
     repo_args=

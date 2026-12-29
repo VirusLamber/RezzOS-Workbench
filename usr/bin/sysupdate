@@ -1,0 +1,60 @@
+#!/bin/sh
+# sysupdate - download the newest RezzOS ISO from GitHub releases.
+#
+#   sysupdate          download latest release ISO to ~/Downloads
+#   sysupdate --check  print latest tag only, no download
+#
+# After downloading, install it with dd/Rufus/Ventoy or boot it in a VM.
+
+set -u
+
+REPO_API="https://api.github.com/repos/VirusLamber/RezzOS-Workbench/releases/latest"
+DEST_DIR="${XDG_DOWNLOAD_DIR:-$HOME/Downloads}"
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'sysupdate: %s\n' "$*" >&2; exit 1; }
+
+RESP=$(wget -q -T 15 -O- "$REPO_API" 2>/dev/null) \
+    || die "cannot reach GitHub - check your connection"
+[ -n "$RESP" ] || die "empty response from GitHub"
+
+TAG=$(printf '%s' "$RESP" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)
+[ -n "$TAG" ] || die "could not parse release tag"
+
+if [ "${1:-}" = "--check" ]; then
+    say "$TAG"
+    exit 0
+fi
+
+# Collect asset URLs, prefer the LXQt ISO, fall back to any .iso.
+URLS=$(printf '%s' "$RESP" \
+    | grep -oE '"browser_download_url": *"[^"]+"' \
+    | sed 's/.*: *"//; s/"$//')
+[ -n "$URLS" ] || die "release $TAG has no downloadable assets"
+
+URL=$(printf '%s\n' "$URLS" | grep -i 'lxqt.*\.iso' | head -1)
+[ -n "$URL" ] || URL=$(printf '%s\n' "$URLS" | grep -i '\.iso' | head -1)
+[ -n "$URL" ] || die "no .iso asset in release $TAG"
+NAME=$(basename "${URL%%\?*}")
+DEST="$DEST_DIR/$NAME"
+
+mkdir -p "$DEST_DIR" || die "cannot create $DEST_DIR"
+say "Downloading $TAG -> $DEST"
+wget -c --show-progress -O "$DEST" "$URL" || die "download failed"
+
+CUR=$(awk -F= '/^VERSION_ID=/{gsub(/"/,"",$2); print $2; exit}' /etc/os-release 2>/dev/null)
+LATEST=${TAG#v}
+if [ -n "$CUR" ] && [ "$CUR" != "$LATEST" ]; then
+    say ""
+    say "Installed: $CUR   Latest: $LATEST"
+fi
+say ""
+say "Done: $DEST"
+say "To install: write it to USB (dd/Rufus/Ventoy) or boot it in a VM."
+
+if [ -n "${DISPLAY:-}" ] && command -v zenity >/dev/null 2>&1; then
+    zenity --info --title="RezzOS update" --width=460 \
+        --text="<b>$TAG</b> downloaded to\n<tt>$DEST</tt>\n\nWrite it to USB or boot it in a VM to install." \
+        >/dev/null 2>&1 &
+fi
+exit 0

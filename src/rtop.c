@@ -44,8 +44,8 @@ static int *view, view_count;
 
 static unsigned long long prev_sys_ticks, prev_idle_ticks;
 static unsigned long long mem_total_kb;
-static double cpu_total, mem_pct;
-static char mem_txt[48];
+static double cpu_total, mem_pct, swap_pct;
+static char mem_txt[48], swap_txt[48], up_txt[32];
 static long page_size = 4096, num_cpus = 1;
 
 static int sort_key = SORT_CPU, sort_rev = 0;
@@ -229,6 +229,38 @@ static double get_mem_pct(void) {
     return 100.0 * (double)used / (double)total;
 }
 
+static double get_swap_pct(void) {
+    char buf[4096];
+    unsigned long long total = 0, freeb = 0;
+    if (read_file("/proc/meminfo", buf, sizeof buf) > 0) {
+        const char *p = buf;
+        while (p && *p) {
+            if      (!strncmp(p, "SwapTotal:", 10)) { p += 10; total = (unsigned long long)fast_atoll(&p); }
+            else if (!strncmp(p, "SwapFree:", 9))  { p += 9;  freeb = (unsigned long long)fast_atoll(&p); }
+            p = strchr(p, '\n');
+            if (p) p++;
+        }
+    }
+    if (!total) { snprintf(swap_txt, sizeof swap_txt, "-"); return 0.0; }
+    unsigned long long used = total > freeb ? total - freeb : 0;
+    char a[16], b[16];
+    fmt_kb(used, a, sizeof a); fmt_kb(total, b, sizeof b);
+    snprintf(swap_txt, sizeof swap_txt, "%s/%s", a, b);
+    return 100.0 * (double)used / (double)total;
+}
+
+static void get_uptime(char *out, size_t n) {
+    char buf[64];
+    double up = 0.0;
+    if (read_file("/proc/uptime", buf, sizeof buf) > 0)
+        up = strtod(buf, NULL);
+    long s = (long)up;
+    if (s >= 86400)
+        snprintf(out, n, "%ldd %02ld:%02ld", s / 86400, (s % 86400) / 3600, (s % 3600) / 60);
+    else
+        snprintf(out, n, "%02ld:%02ld", s / 3600, (s % 3600) / 60);
+}
+
 static void sample(void) {
     DIR *dir = opendir("/proc");
     if (!dir) return;
@@ -236,6 +268,8 @@ static void sample(void) {
     unsigned long long sys_delta = 0;
     cpu_total = get_global_cpu_pct(&sys_delta);
     mem_pct = get_mem_pct();
+    swap_pct = get_swap_pct();
+    get_uptime(up_txt, sizeof up_txt);
 
     proc_t *t = prev; prev = procs; procs = t;
     prev_count = proc_count; proc_count = 0;
@@ -572,13 +606,15 @@ static void render(void) {
     buf_appends("\033[H");
     draw_bar("CPU", cpu_total, NULL);
     draw_bar("MEM", mem_pct, mem_txt);
+    if (swap_txt[0] && swap_txt[0] != '-')
+        draw_bar("SWP", swap_pct, swap_txt);
 
     char line[1024];
     int natural_desc = (sort_key == SORT_CPU || sort_key == SORT_MEM);
     const char *sn = sort_key == SORT_CPU ? "CPU" : sort_key == SORT_MEM ? "MEM" :
                      sort_key == SORT_PID ? "PID" : "NAME";
-    snprintf(line, sizeof line, "Tasks: %d  Shown: %d  Sort: %s %s%s%s%s%s",
-             proc_count, view_count, sn, (natural_desc != sort_rev) ? "desc" : "asc",
+    snprintf(line, sizeof line, "Tasks: %d  Shown: %d  Up: %s  Sort: %s %s%s%s%s%s",
+             proc_count, view_count, up_txt, sn, (natural_desc != sort_rev) ? "desc" : "asc",
              filter[0] ? "  Filter: " : "", filter,
              only_mine ? "  [mine]" : "", paused ? "  [PAUSED]" : "");
     put_line(line, NULL);

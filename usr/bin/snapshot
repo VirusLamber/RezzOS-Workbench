@@ -1,0 +1,105 @@
+#!/bin/sh
+# snapshot - cheap system snapshots via rsync hardlink copies.
+#
+#   snapshot create [name]   snapshot / into /snapshots/<name>
+#   snapshot auto            timestamped snapshot, keeps last 3 (used by pkg)
+#   snapshot list            list snapshots with sizes
+#   snapshot restore <name> [target]
+#                            restore a snapshot onto target (default /)
+#
+# Snapshots share unchanged blocks with the live system, so creating one
+# costs almost no disk space; only files changed afterwards use extra space.
+# Restoring over / while it is mounted is unsafe - boot the live ISO and
+# restore onto /mnt/disk instead, or set REZZ_CONFIRM=YES if you really mean it.
+
+set -u
+
+DIR=/snapshots
+KEEP_AUTO=3
+
+say()  { printf '%s\n' "$*"; }
+die()  { printf 'snapshot: %s\n' "$*" >&2; exit 1; }
+need_root() { [ "$(id -u)" = 0 ] || die "must run as root (try: sudo snapshot ...)"; }
+
+RSYNC_EXCLUDES="--exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run \
+--exclude=/tmp --exclude=/mnt --exclude=/media --exclude=/snapshots \
+--exclude=/var/cache/apk --exclude=/var/log --exclude=/var/tmp"
+
+valid_name() {
+    case "$1" in
+        ''|*[!A-Za-z0-9_.-]*) return 1 ;;
+        .|..|*/..*|*../*) return 1 ;;
+    esac
+    return 0
+}
+
+cmd_create() {
+    need_root
+    name=${1:-$(date +%Y%m%d-%H%M%S)}
+    valid_name "$name" || die "invalid snapshot name: $name"
+    dest="$DIR/$name"
+    [ -e "$dest" ] && die "snapshot already exists: $name"
+    mkdir -p "$DIR" "$dest" || die "cannot create $dest"
+    say "Creating snapshot $name (hardlinks, may take a minute)..."
+    # shellcheck disable=SC2086
+    rsync -aHAX --numeric-ids --one-file-system $RSYNC_EXCLUDES / "$dest"/ \
+        || { rm -rf "$dest"; die "rsync failed"; }
+    say "Snapshot saved: $dest"
+}
+
+cmd_auto() {
+    need_root
+    name="auto-$(date +%Y%m%d-%H%M%S)"
+    cmd_create "$name" >/dev/null 2>&1 || return 0
+    # Prune oldest auto-* snapshots beyond KEEP_AUTO.
+    i=0
+    for d in $(ls -1d "$DIR"/auto-* 2>/dev/null | sort -r); do
+        i=$((i + 1))
+        [ "$i" -gt "$KEEP_AUTO" ] && rm -rf "$d"
+    done
+    return 0
+}
+
+cmd_list() {
+    [ -d "$DIR" ] || { say "No snapshots yet ($DIR is empty)."; return 0; }
+    found=0
+    for d in "$DIR"/*/; do
+        [ -d "$d" ] || continue
+        found=1
+        printf '%-40s %s\n' "$(basename "$d")" "$(du -sh "$d" 2>/dev/null | awk '{print $1}')"
+    done
+    [ "$found" = 1 ] || say "No snapshots yet."
+}
+
+cmd_restore() {
+    need_root
+    name=${1:-}; target=${2:-/}
+    [ -n "$name" ] || die "usage: snapshot restore <name> [target]"
+    valid_name "$name" || die "invalid snapshot name: $name"
+    src="$DIR/$name"
+    [ -d "$src" ] || die "snapshot not found: $name"
+    [ -d "$target" ] || die "target not found: $target"
+    if [ "${REZZ_CONFIRM:-}" != YES ]; then
+        say "This will overwrite $target with snapshot '$name'."
+        say "For a safe restore: boot the live ISO, mount the disk at /mnt/disk,"
+        say "then run:  snapshot restore $name /mnt/disk"
+        say "To proceed anyway: REZZ_CONFIRM=YES snapshot restore $name $target"
+        exit 2
+    fi
+    say "Restoring $name -> $target ..."
+    # shellcheck disable=SC2086
+    rsync -aHAX --numeric-ids --delete $RSYNC_EXCLUDES "$src"/ "$target"/ \
+        || die "restore failed"
+    say "Restore complete. Reboot to finish."
+}
+
+case "${1:-}" in
+    create)  shift; cmd_create "$@" ;;
+    auto)    cmd_auto ;;
+    list|ls) cmd_list ;;
+    restore) shift; cmd_restore "$@" ;;
+    *) cat <<'EOF'
+usage: snapshot <create [name]|auto|list|restore <name> [target]>
+EOF
+       exit 1 ;;
+esac

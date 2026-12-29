@@ -396,11 +396,11 @@ if [ -f sbin/apk.static ]; then
     if [ "$WORKBENCH" = 1 ]; then
         log "Installing workbench toolchain + minimal X desktop"
         rm -f "$ROOTFS_DIR/usr/bin/ssh"
-        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add gcc musl-dev zlib-dev make git openssh helix xorg-server jwm xinit xauth setxkbmap xf86-video-vesa font-dejavu udev xf86-input-libinput libx11-dev libxft-dev libxcomposite-dev libxdamage-dev tar libc6-compat libstdc++ bluez picom grub grub-bios grub-efi
+        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add gcc musl-dev zlib-dev make git openssh helix xorg-server jwm xinit xauth setxkbmap xf86-video-vesa font-dejavu udev xf86-input-libinput libx11-dev libxft-dev libxcomposite-dev libxdamage-dev tar libc6-compat libstdc++ bluez picom grub grub-bios grub-efi rsync
         : > "$ROOTFS_DIR/etc/workbench"
     elif [ "$LXQT" = 1 ]; then
         log "Installing LXQt desktop (lxqt-desktop metapackage)"
-        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add lxqt-desktop numix-icon-theme-circle numix-themes-openbox numix-themes-gtk2 numix-themes-gtk3 kvantum kvantum-themes kvantum-theme-adapta cups cups-filters ghostscript hplip system-config-printer pulseaudio pulseaudio-alsa pavucontrol connman blueman feh scrot zenity helix rofi menu-cache dillo xrandr font-inter font-jetbrains-mono
+        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add lxqt-desktop numix-icon-theme-circle numix-themes-openbox numix-themes-gtk2 numix-themes-gtk3 kvantum kvantum-themes kvantum-theme-adapta cups cups-filters ghostscript hplip system-config-printer pulseaudio pulseaudio-alsa pavucontrol connman blueman feh scrot zenity helix rofi menu-cache dillo xrandr font-inter font-jetbrains-mono simple-scan sane-backends simplescreenrecorder maim rsync
         # lxqt-session ships no default WM; without window_manager= in
         # session.conf it stalls on the WM picker and never starts the panel.
         if [ -f "$ROOTFS_DIR/usr/share/lxqt/session.conf" ]; then
@@ -439,9 +439,19 @@ if [ -f sbin/apk.static ]; then
             cp -f "$REPO_DIR/usr/share/rezzos/sharku.png" "$ROOTFS_DIR/home/user/Desktop/Sharku.png"
             chmod 644 "$ROOTFS_DIR/home/user/Desktop/Sharku.png"
         fi
+        # Enable every installed SANE backend (apk runs with --no-scripts,
+        # so sane's post-install never writes dll.conf for us).
+        if [ -d "$ROOTFS_DIR/usr/lib/sane" ]; then
+            mkdir -p "$ROOTFS_DIR/etc/sane.d"
+            : > "$ROOTFS_DIR/etc/sane.d/dll.conf"
+            for so in "$ROOTFS_DIR"/usr/lib/sane/*.so; do
+                [ -e "$so" ] || continue
+                basename "$so" .so >> "$ROOTFS_DIR/etc/sane.d/dll.conf"
+            done
+        fi
         chmod 755 "$ROOTFS_DIR/home" "$ROOTFS_DIR/home/user" "$ROOTFS_DIR/home/user/Desktop" 2>/dev/null || true
     else
-        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add feh scrot zenity helix rofi menu-cache gvfs gcc dillo dunst
+        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add feh scrot zenity helix rofi menu-cache gvfs gcc dillo dunst rsync
     fi
 
     # Trim firmware blobs the desktop never loads on x86 (ARM phone SoCs,

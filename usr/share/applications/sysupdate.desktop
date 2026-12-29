@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=System Update
+Comment=Download the latest RezzOS ISO from GitHub releases
+Exec=/usr/bin/sysupdate
+Terminal=false
+Icon=system-software-update
+Categories=System;

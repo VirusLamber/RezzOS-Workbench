@@ -380,6 +380,8 @@ if [ "$MODE" = live ]; then
     if ! grep -q 'disk-install' /etc/motd 2>/dev/null; then
         printf '\n Running from live media (rootfs in RAM).\n Install to a real disk for a normal system:\n   sudo disk-install    (or: installer for the GUI wizard)\n' >> /etc/motd
     fi
+    # Marker for the live-ISO login picker (xinitrc) and friends.
+    : > /etc/live-image 2>/dev/null || true
 fi
 
 if [ "$SPLASH" = 1 ]; then
