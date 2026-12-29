@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Clipboard
+Comment=Clipboard history manager
+Exec=clipboard
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

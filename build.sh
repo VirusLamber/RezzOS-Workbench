@@ -400,7 +400,7 @@ if [ -f sbin/apk.static ]; then
         : > "$ROOTFS_DIR/etc/workbench"
     elif [ "$LXQT" = 1 ]; then
         log "Installing LXQt desktop (lxqt-desktop metapackage)"
-        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add lxqt-desktop numix-icon-theme-circle numix-themes-openbox numix-themes-gtk2 numix-themes-gtk3 kvantum kvantum-themes kvantum-theme-adapta cups cups-filters ghostscript hplip system-config-printer pulseaudio pulseaudio-alsa pavucontrol connman blueman feh scrot zenity helix rofi menu-cache dillo xrandr font-inter font-jetbrains-mono simple-scan sane-backends simplescreenrecorder maim rsync
+        fakeroot ./sbin/apk.static --root "$ROOTFS_DIR" -X https://dl-cdn.alpinelinux.org/alpine/v3.20/main -X https://dl-cdn.alpinelinux.org/alpine/v3.20/community --allow-untrusted --no-scripts add lxqt-desktop numix-icon-theme-circle numix-themes-openbox numix-themes-gtk2 numix-themes-gtk3 kvantum kvantum-themes kvantum-theme-adapta cups cups-filters ghostscript hplip system-config-printer pulseaudio pulseaudio-alsa pavucontrol connman blueman feh scrot zenity helix rofi menu-cache dillo xrandr font-inter font-jetbrains-mono simple-scan sane-backends simplescreenrecorder maim rsync clipboard
         # lxqt-session ships no default WM; without window_manager= in
         # session.conf it stalls on the WM picker and never starts the panel.
         if [ -f "$ROOTFS_DIR/usr/share/lxqt/session.conf" ]; then
@@ -465,7 +465,8 @@ if [ -f sbin/apk.static ]; then
            "$ROOTFS_DIR/lib/firmware/intel/catpt" \
            "$ROOTFS_DIR/lib/firmware/intel/avs" 2>/dev/null || true
     if [ "$LXQT" = 1 ]; then
-        find "$ROOTFS_DIR/usr/share/lxqt/wallpapers" -type f ! -name 'rezzos-dark.png' -delete 2>/dev/null || true
+        find "$ROOTFS_DIR/usr/share/lxqt/wallpapers" -type f \
+            ! -name 'rezzos-dark.png' ! -name 'sharku-*.jpg' -delete 2>/dev/null || true
     fi
 fi
 

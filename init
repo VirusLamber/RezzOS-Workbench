@@ -14,7 +14,7 @@ esac
 
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-mkdir -p /run /tmp /var/run /var/log /var/service
+mkdir -p /run /tmp /var/run /var/log /var/service /mnt/persist
 mount -t tmpfs tmpfs /run
 mount -t tmpfs tmpfs /tmp
 chmod 1777 /tmp
@@ -43,6 +43,23 @@ if [ -x /sbin/udevd ]; then
     timeout 10 udevadm settle
 fi
 splash_step 16 "Initializing devices"
+
+# Live-USB persistence: a partition labeled REZZOS-PERSIST keeps /home and
+# Wi-Fi credentials across reboots. Create it with:
+#   mkfs.ext4 -L REZZOS-PERSIST /dev/sdXN  (or any fs blkid can read)
+if [ "$MODE" = live ] && [ -d /mnt/persist ]; then
+    for dev in /dev/sd? /dev/vd? /dev/nvme?n?p?; do
+        [ -b "$dev" ] || continue
+        blkid -t LABEL=REZZOS-PERSIST "$dev" >/dev/null 2>&1 || continue
+        if mount "$dev" /mnt/persist 2>/dev/null; then
+            mkdir -p /mnt/persist/home /mnt/persist/var-lib-iwd
+            mount --bind /mnt/persist/home /home 2>/dev/null || true
+            [ -d /var/lib/iwd ] && mount --bind /mnt/persist/var-lib-iwd /var/lib/iwd 2>/dev/null || true
+            echo "Persistence enabled ($dev)" > /dev/console
+            break
+        fi
+    done
+fi
 
 if [ "$MODE" = disk ]; then
     # Unlock LUKS volumes listed in /etc/crypttab before mounting fstab;

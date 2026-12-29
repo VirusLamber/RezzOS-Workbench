@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Lock Screen
+Comment=Lock the current session
+Exec=/usr/bin/lock
+Icon=system-lock-screen
+Categories=System;

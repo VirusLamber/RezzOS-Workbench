@@ -1,0 +1,47 @@
+/* RezzOS dark-ish GTK4 overrides so GTK4 dialogs (zenity etc.) don't look
+ * like stock Adwaita next to the Numix GTK3 theme. Loaded automatically
+ * from /etc/xdg/gtk-4.0/gtk.css by every GTK4 app. */
+
+window, dialog, popover, menu, tooltip {
+    background-color: #2b2b2e;
+    color: #e8e6e3;
+}
+
+headerbar, .titlebar {
+    background-color: #38383d;
+    color: #e8e6e3;
+}
+
+button {
+    background-color: #3f3f46;
+    color: #e8e6e3;
+    border-radius: 6px;
+    padding: 6px 14px;
+}
+button:hover {
+    background-color: #f0772b;
+    color: #ffffff;
+}
+button.suggested-action {
+    background-color: #f0772b;
+    color: #ffffff;
+}
+button.destructive-action {
+    background-color: #c0392b;
+    color: #ffffff;
+}
+
+entry, textview, spinbutton {
+    background-color: #1e1e22;
+    color: #e8e6e3;
+    border-radius: 6px;
+    border: 1px solid #4a4a52;
+}
+entry:focus, textview:focus {
+    border-color: #f0772b;
+}
+
+label { color: #e8e6e3; }
+label:disabled, label.dim-label { color: #9a9aa2; }
+
+selection { background-color: #f0772b; color: #ffffff; }

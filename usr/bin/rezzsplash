@@ -5,7 +5,7 @@ STATE=${REZZ_SPLASH_STATE:-/run/rezzsplash.start}
 ACTIVE=${REZZ_SPLASH_ACTIVE:-/run/rezzsplash.active}
 MODE=${REZZ_SPLASH_MODE:-/run/rezzsplash.mode}
 FBFRAME=${REZZ_SPLASH_FBFRAME:-/run/rezzsplash.fb}
-LOGO=${REZZ_SPLASH_LOGO:-/usr/share/rezzos/logo.png}
+LOGO=${REZZ_SPLASH_LOGO:-/usr/share/rezzos/splash.png}
 STEP_DELAY=${REZZ_SPLASH_STEP_DELAY:-0.12}
 MIN_SECONDS=${REZZ_SPLASH_MIN:-2}
 

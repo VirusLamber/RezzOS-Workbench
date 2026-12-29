@@ -1,0 +1,13 @@
+#!/bin/sh
+# lock - lock the screen via xscreensaver (running on the LXQt desktop).
+export DISPLAY=${DISPLAY:-:0}
+export PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+
+if command -v xscreensaver-command >/dev/null 2>&1; then
+    xscreensaver-command -lock >/dev/null 2>&1 &
+    exit 0
+fi
+# Fallback: blank the display and rely on the session being locked manually.
+if command -v xset >/dev/null 2>&1; then
+    xset s activate 2>/dev/null || xset dpms force off 2>/dev/null || true
+fi

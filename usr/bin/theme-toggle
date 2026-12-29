@@ -1,0 +1,40 @@
+#!/bin/sh
+# theme-toggle - switch GTK/Qt apps between Numix dark and light variants.
+# Writes per-user GTK settings; LXQt window theme follows via lxqt-config
+# appearance if the user picks it there.
+
+GTK_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/settings.ini"
+GTK4_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/settings.ini"
+LXQT_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/lxqt/lxqt.conf"
+
+CUR=dark
+for f in "$GTK_CONF" "$GTK4_CONF"; do
+    [ -f "$f" ] && grep -q 'gtk-theme-variant=light' "$f" && CUR=light
+done
+
+if [ "$CUR" = dark ]; then
+    VARIANT=light
+else
+    VARIANT=dark
+fi
+
+set_kv() { # <file> <key> <value>
+    f=$1; k=$2; v=$3
+    mkdir -p "$(dirname "$f")"
+    touch "$f"
+    if grep -q "^$k=" "$f"; then
+        sed -i "s|^$k=.*|$k=$v|" "$f"
+    else
+        printf '[Settings]\n%s=%s\n' "$k" "$v" >> "$f"
+    fi
+}
+
+set_kv "$GTK_CONF"  gtk-theme-variant "$VARIANT"
+set_kv "$GTK4_CONF" gtk-theme-variant "$VARIANT"
+
+# LXQt/Qt side: Numix supports both via the window manager theme engine;
+# nudge lxqt to re-read by touching its config mtime.
+[ -f "$LXQT_CONF" ] && touch "$LXQT_CONF"
+
+notify-send "RezzOS theme" "Switched to $VARIANT mode (restart apps to fully apply)" 2>/dev/null || true
+echo "Theme: $VARIANT"

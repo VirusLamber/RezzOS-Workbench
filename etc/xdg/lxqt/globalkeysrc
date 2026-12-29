@@ -1,0 +1,6 @@
+[command1]
+Exec=/usr/bin/lock
+Description=Lock the screen
+[command1/shortcut1]
+Context=Global
+Key=Ctrl+Alt+L

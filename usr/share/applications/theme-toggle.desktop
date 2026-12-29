@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Toggle Theme (Dark/Light)
+Comment=Switch GTK/Qt apps between dark and light variants
+Exec=/usr/bin/theme-toggle
+Icon=preferences-desktop-theme
+Categories=Settings;
